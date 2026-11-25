@@ -71,7 +71,7 @@ def cmd_run(args):
                               seed=ep["seed"])
         if infra_failure(meta):
             # Archive the attempt so the episode is rerun, and stop rather than burn the plan.
-            archive = root / "infra_failures" / f"{d.relative_to(root).as_posix().replace('/', '__')}__{time.time():.0f}"
+            archive = root / ep["model"].replace(":", "_") / "infra_failures" / f"{d.relative_to(root).as_posix().replace('/', '__')}__{time.time():.0f}"
             archive.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(d, archive)
             raise SystemExit(f"infrastructure failure, stopping: {meta['stop']} {meta['final_message']}")

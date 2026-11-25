@@ -50,7 +50,9 @@ def run(ws, env, model, task_text, module, test_file, transcript_path, base_url=
             f"## `{test_file}`\n\n```python\n{tests}```\n\n"
             f"Reply with the complete new contents of `{module}.py`.")
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
-    options = {"num_ctx": num_ctx, "seed": seed}
+    # A full task file is under ~1.2k tokens; without a cap the model occasionally
+    # generates without stopping until the HTTP timeout (PROTOCOL.md, amendment A3).
+    options = {"num_ctx": num_ctx, "seed": seed, "num_predict": 2048}
     start, stop, output_tokens, turns = time.time(), "attempts_exhausted", 0, 0
     with open(transcript_path, "w") as log:
         def record(event):

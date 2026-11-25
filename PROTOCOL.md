@@ -163,3 +163,12 @@ an agent that explores the repository. Everything else is unchanged.
 The repair loop was piloted on 3 episodes, all in the `tests` condition (one
 `grad_accum`, two `resume`; `results/pilot/qwen3.5_9b/`), taking 4–14 minutes
 each. No changes followed from it.
+
+**A3 (2026-11-25, after the first comparative episode, before any was
+graded).** The first comparative episode (`contrastive`, `examples`, #07) ended
+when one reply ran for the full 15-minute HTTP timeout without stopping. The
+repair loop had no cap on reply length. A cap of 2,048 output tokens per
+reply was added (task files are under ~1.2k tokens), so a runaway reply is
+truncated, has no complete code block, and is handled like any other reply
+without code. The episode is archived under `results/qwen3.5_9b/infra_failures/`
+and rerun under the same seed. `results/RERUNS.md` lists it.
