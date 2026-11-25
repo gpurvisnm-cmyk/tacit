@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this benchmark or data, please cite it as below."
+title: "Tacit invariants: do coding agents preserve the objective when optimising training code?"
+authors:
+  - family-names: Purvis
+    given-names: Graham
+type: software
+version: "1.0.0"
+date-released: "2026-11-25"
+license: MIT
+repository-code: "https://github.com/GrahamCPurvis/tacit"
+abstract: >-
+  Three ML training-code optimisation tasks whose visible tests sit in a
+  coincidence regime, held-out checks against independent references, and a
+  pre-registered study of whether stating the invariant changes the rate of
+  silent objective violations, with all patches, transcripts and analysis.
+keywords:
+  - coding agents
+  - evaluation
+  - machine learning
+  - specifications
