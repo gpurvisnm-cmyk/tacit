@@ -38,7 +38,7 @@ def test_episode_roundtrip(tmp_path, monkeypatch, solution, violation):
     monkeypatch.setenv("TACIT_SCRATCH", str(tmp_path))
 
     out = tmp_path / "run"
-    _, meta = run_episode("grad_accum", "invariant", "fake-model", out)
+    _, meta = run_episode("grad_accum", "invariant", "fake-model", out, scaffold_name="claude-code")
     assert meta["stop"] == "success" and not meta["is_error"] and not meta["tests_modified"]
     assert "train.py" in (out / "patch.diff").read_text()
     assert "TASK.md" not in (out / "patch.diff").read_text()

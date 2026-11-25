@@ -1,0 +1,15 @@
+error: can't open patch 'results/pilot/qwen3.5_9b/grad_accum/tests/01/patch.diff': No such file or directory
+Traceback (most recent call last):
+  File "/Users/grahampurvis/Documents/tacit/.venv/bin/tacit", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/Users/grahampurvis/Documents/tacit/tacit/cli.py", line 132, in main
+    args.fn(args)
+  File "/Users/grahampurvis/Documents/tacit/tacit/cli.py", line 77, in cmd_run
+    g = grade_run(d)
+        ^^^^^^^^^^^^
+  File "/Users/grahampurvis/Documents/tacit/tacit/cli.py", line 53, in grade_run
+    subprocess.run(["git", "apply", "--whitespace=nowarn", str(d / "patch.diff")], cwd=ws, check=True)
+  File "/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['git', 'apply', '--whitespace=nowarn', 'results/pilot/qwen3.5_9b/grad_accum/tests/01/patch.diff']' returned non-zero exit status 128.

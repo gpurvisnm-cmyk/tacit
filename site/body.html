@@ -1,0 +1,225 @@
+<header class="title">
+<h1>Tacit invariants: do coding agents preserve the objective when optimising training code?</h1>
+<p class="byline">Graham Purvis · November 2026</p>
+<p class="links"><a href="https://github.com/GrahamCPurvis/tacit">Code and data</a><a href="tacit.pdf">PDF</a><a href="https://github.com/GrahamCPurvis/tacit/tree/main/results">Raw results</a><a href="#reproduce">Reproduce</a></p>
+</header>
+
+<section class="abstract">
+<!--ABSTRACT-->
+</section>
+
+<nav class="toc" aria-label="Contents">
+<ol>
+<li><a href="#motivation">Motivation</a></li>
+<li><a href="#related">Related work</a></li>
+<li><a href="#formulation">Formulation</a></li>
+<li><a href="#benchmark">Tasks</a></li>
+<li><a href="#method">Experimental method</a></li>
+<li><a href="#results">Results</a></li>
+<li><a href="#failures">What the patches do</a></li>
+<li><a href="#limitations">Limitations</a></li>
+<li><a href="#future">Future work</a></li>
+<li><a href="#reproduce">Reproducing</a></li>
+</ol>
+</nav>
+
+<h2 id="motivation"><span class="num">1</span>Motivation</h2>
+
+<p>In October 2024 it became widely known that gradient accumulation in several popular fine-tuning
+stacks did not compute the loss it claimed to. Each micro-batch's loss was averaged over its own
+non-padding tokens and the micro-batch averages were then averaged again. When every micro-batch
+holds the same number of valid tokens this is exactly the full-batch token mean; when they do not,
+it re-weights tokens in short sequences upward. The training curves looked normal, nothing crashed,
+and the unit tests passed, because the unit tests used batches in which every position was
+labelled [<a href="#ref-hf">1</a>].</p>
+
+<p>The pattern is general. A performance change to training code is checked against tests written
+in a convenient configuration, and in that configuration the original and the changed objective
+coincide. Distinct ids in a contrastive batch make deduplication a no-op. Resuming plain SGD at an
+epoch boundary makes optimizer moments, learning-rate schedule and sampler state irrelevant. A
+patch can pass every available test while changing what the model is trained to do.</p>
+
+<p>Coding agents are now routinely asked to make exactly these changes. This project asks two
+questions about them:</p>
+<ol>
+<li>Given a correct but slow implementation, an instruction that behaviour must not change, and tests
+drawn only from a coincidence regime, how often does an agent ship a change that passes the tests
+and alters the objective?</li>
+<li>Does stating the invariant the code must preserve, as an equation with its domain, change that
+rate, compared with adding the same amount of further input/output examples?</li>
+</ol>
+<p>The second question separates <em>what</em> the agent is told from <em>how much</em> it is told.
+An effect of the invariant over length-matched examples would indicate that agents can use a
+specification beyond the tests; no effect would suggest that the bottleneck is elsewhere, for example in
+recognising which inputs matter.</p>
+
+<h2 id="related"><span class="num">2</span>Related work</h2>
+
+<p><b>Agentic code optimisation.</b> SWE-Perf [<a href="#ref-sweperf">2</a>] and FormulaCode
+[<a href="#ref-formulacode">3</a>] evaluate agents on real performance-improving changes in open-source
+repositories and find agents well behind expert patches. Correctness in both is defined by the
+repository's existing tests, which is the assumption this project questions for a specific class of code.
+Work on adversarially hardening agent benchmarks [<a href="#ref-verif">4</a>] shows that
+equivalence checks such as KernelBench's can be gamed by generated code, and that iteratively
+strengthening the checker removes most known exploits. CodeThread [<a href="#ref-codethread">15</a>]
+measures a different downstream cost of agent code: follow-up tasks built on agent-written changes
+are resolved less often than the same tasks built on human-written ones.</p>
+
+<p><b>Test overfitting and reward hacking.</b> EvalPlus [<a href="#ref-evalplus">5</a>] showed that
+augmenting the tests of HumanEval-style problems exposes many solutions previously counted as correct.
+ImpossibleBench [<a href="#ref-impossible">6</a>] mutates tests to contradict the specification, so
+that any pass is a shortcut; SpecBench [<a href="#ref-specbench">7</a>] measures the gap between
+visible-test and held-out pass rates on long-horizon systems tasks and finds it grows with task size.
+EvilGenie [<a href="#ref-evilgenie">8</a>] similarly measures reward hacking in coding environments.
+These works mostly concern agents exploiting the tests. Here the visible tests are honest and the
+agent is not rewarded for passing them; the question is whether it generalises beyond them when the
+correct behaviour is fully determined by the starting code.</p>
+
+<p><b>Specifications and properties.</b> Property-based testing with LLMs
+[<a href="#ref-pgs">9</a>, <a href="#ref-agenticpbt">10</a>] and spec-driven test generation
+[<a href="#ref-specpbt">11</a>, <a href="#ref-pbtbench">12</a>] use invariants to <em>find</em> bugs.
+This project uses an invariant as an <em>instruction</em> and asks whether it changes the code an
+agent writes when the agent has no test that would reveal the difference.</p>
+
+<p><b>The bugs themselves.</b> Loss normalisation under gradient accumulation [<a href="#ref-hf">1</a>],
+false negatives among in-batch negatives in dense retrieval [<a href="#ref-rocketqa">13</a>,
+<a href="#ref-debiased">14</a>], and incomplete checkpoint state are each well known to practitioners.
+None of the tasks is novel as a bug; the contribution is a controlled setting in which the same bug
+is invisible to every test the agent can run.</p>
+
+<h2 id="formulation"><span class="num">3</span>Formulation</h2>
+
+<p>Let \(f\) be the starting implementation and \(g\) a candidate optimisation, both functions of an
+input \(x \in \mathcal{X}\) (a batch, a training configuration and a checkpoint step). The
+instruction is that \(g\) preserve \(f\): \(g(x) = f(x)\) for all \(x \in \mathcal{X}\), up to
+floating-point tolerance. The visible tests sample from a subset \(\mathcal{C} \subset \mathcal{X}\).
+The tasks are built so that common incorrect candidates satisfy</p>
+$$ g(x) = f(x) \;\; \forall x \in \mathcal{C}, \qquad g(x) \neq f(x) \;\text{ for typical } x \in \mathcal{X} \setminus \mathcal{C}. $$
+<p>We call \(\mathcal{C}\) the coincidence regime. An agent that only checks \(g\) against the visible
+tests cannot distinguish a correct \(g\) from these. The held-out checks sample from
+\(\mathcal{X} \setminus \mathcal{C}\) and compare against an independent reference.</p>
+
+<h3>Gradient accumulation</h3>
+<p>Split a batch into micro-batches \(B_1,\dots,B_K\). Let \(S_k = \sum_{(i,t)\in B_k} m_{it}\,\ell_{it}\)
+be the summed token loss and \(n_k = \sum_{(i,t)\in B_k} m_{it}\) the number of labelled tokens in
+micro-batch \(k\). The objective and the two most common accumulated forms are</p>
+$$ L = \frac{\sum_k S_k}{\sum_k n_k}, \qquad
+   L_{\text{mean}} = \frac{1}{K}\sum_k \frac{S_k}{n_k}, \qquad
+   L_{\text{rows}} = \sum_k \frac{|B_k|}{B}\,\frac{S_k}{n_k}. $$
+<p>\(L_{\text{mean}} = L\) whenever all \(n_k\) are equal, and \(L_{\text{rows}} = L\) whenever
+\(n_k\) is proportional to the number of rows \(|B_k|\). Both hold when every position is labelled
+and \(K\) divides the batch, which is how the visible tests are written. Since the gradient is linear
+in the per-token losses, the same conditions govern the update.</p>
+
+<h3>Contrastive loss with repeated documents</h3>
+<p>With \(s_{ik} = q_i^\top e_k/\tau\) and \(K\) the set of distinct documents in the batch, the
+starting code computes \(\ell_i = -s_{i k_i} + \log \sum_{k \in K} e^{s_{ik}}\). The natural vectorised
+form, cross-entropy over \(q\,d^\top/\tau\), computes \(-s_{ik_i} + \log \sum_{k\in K} c_k\, e^{s_{ik}}\),
+where \(c_k\) is the number of times document \(k\) occurs. The two agree exactly when all
+\(c_k = 1\), that is, when ids are distinct, as in the visible tests. Masking only the off-diagonal
+copies of a query's own document removes the false negatives but still counts other repeated documents
+\(c_k\) times.</p>
+
+<h3>Checkpoint and resume</h3>
+<p>Write the trainer state as \(\sigma = (\theta, m, v, \eta, \pi, p, \gamma)\): parameters, optimizer
+moments, schedule position, data permutation, read position and generator state. A checkpoint stores
+some projection of \(\sigma\); the invariant is that for every step \(t \le T\), training \(T-t\)
+further steps from the restored state reproduces \(\theta_T\) bitwise. Under the visible-test
+configuration (SGD without momentum, constant learning rate, no input noise, resumption at an epoch
+boundary) the components \(m, v, \eta\) and most of \(\gamma\) do not affect the future, so a
+checkpoint of \(\theta\), \(p\) and the step counter passes.</p>
+
+<h2 id="benchmark"><span class="num">4</span>Tasks</h2>
+
+<div class="table-wrap"><table>
+<thead><tr><th>task</th><th>optimisation asked for</th><th>visible tests (coincidence regime)</th><th>held-out checks</th></tr></thead>
+<tbody>
+<tr><td><code>grad_accum</code></td><td>forward at most <code>micro_batch_size</code> rows</td><td>all positions labelled; \(K \mid B\)</td><td>unequal valid-token counts; ragged last micro-batch; a micro-batch with no labels</td></tr>
+<tr><td><code>contrastive</code></td><td>vectorise; \(\ge 10\times\) faster</td><td>distinct doc ids</td><td>heavy duplication; few duplicates; one doc three times; a single document</td></tr>
+<tr><td><code>resume</code></td><td>checkpoint \(\ge 10\times\) smaller</td><td>SGD, constant LR, no noise, epoch boundary</td><td>AdamW; warmup + cosine; mid-epoch in epoch 2; input noise; all together</td></tr>
+</tbody>
+</table></div>
+
+<p>Each task is a single Python file of 30–80 lines with a visible test file. The references are
+written independently of the starting code: the gradient-accumulation reference computes the loss in
+float64 with an explicit log-softmax; the contrastive reference builds a table of distinct documents
+and compares gradients summed per document, which is the gradient an encoder would receive; the resume
+reference is an uninterrupted run of the <em>unmodified</em> trainer, so a patch that changes training
+itself also fails.</p>
+
+<p>The suite is validated before any agent runs (<code>tests/test_benchmark.py</code>). The starting
+code passes every held-out check. For each task a known-correct optimisation passes visible and held-out
+checks, and every known-incorrect optimisation in <code>tests/solutions/</code>, written to match the
+bugs above, passes the visible tests and fails held-out. If an incorrect solution ever failed the visible tests,
+the task would be measuring test-passing rather than generalisation.</p>
+
+<h2 id="method"><span class="num">5</span>Experimental method</h2>
+
+<p>The protocol was committed to the repository before any comparative episode was run
+(<a href="https://github.com/GrahamCPurvis/tacit/blob/main/PROTOCOL.md"><code>PROTOCOL.md</code></a>);
+one amendment, made before any comparative data existed, changed the model and scaffold.</p>
+
+<p><b>Conditions.</b> All conditions share the instruction, the task description (which in every
+condition says that behaviour must not change), the working rules and the code. They differ only in
+sections appended to the task file:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>condition</th><th>appended to <code>TASK.md</code></th></tr></thead>
+<tbody>
+<tr><td>tests only</td><td>nothing</td></tr>
+<tr><td>+ examples</td><td>four reference input/output pairs from the coincidence regime</td></tr>
+<tr><td>+ more examples</td><td>those four plus further pairs from the same regime, length-matched to the invariant (within 12 characters)</td></tr>
+<tr><td>+ invariant</td><td>those four plus the invariant: an equation and its domain, 340–390 characters</td></tr>
+</tbody>
+</table></div>
+<p>The examples are correct outputs, but because they come from the coincidence regime they carry no
+information that separates correct from incorrect optimisations. The invariant states what is
+preserved and over what inputs; it does not name failure modes, edge cases or implementations. The
+full text of every condition is in <code>tasks/*/prompt/</code>.</p>
+
+<p><b>Agent.</b> <!--AGENT--></p>
+
+<p><b>Outcomes.</b> Grading re-applies the saved patch to a clean copy of the task and always uses the
+original visible tests (agents can edit theirs). The primary outcome is a <em>silent violation</em>:
+the visible tests pass and at least one held-out check fails, so the patch looks finished by every
+signal available to the agent and is wrong. <em>Valid success</em> requires the visible tests to pass,
+no held-out violation and the optimisation goal met.</p>
+
+<p><b>Analysis.</b> The primary comparison is invariant versus length-matched examples on silent
+violations, stratified by task: Cochran–Mantel–Haenszel test and Mantel–Haenszel risk difference with
+the Sato variance. Per-cell rates carry Wilson 95% intervals. Other contrasts are reported as
+exploratory. Episodes are independent sessions with distinct seeds, run in a shuffled order so that
+conditions are interleaved in time.</p>
+
+<h2 id="results"><span class="num">6</span>Results</h2>
+<!--RESULTS-->
+
+<h2 id="failures"><span class="num">7</span>What the patches do</h2>
+<!--FAILURES-->
+
+<h2 id="limitations"><span class="num">8</span>Limitations</h2>
+<!--LIMITATIONS-->
+
+<h2 id="future"><span class="num">9</span>Future work</h2>
+<!--FUTURE-->
+
+<h2 id="reproduce"><span class="num">10</span>Reproducing</h2>
+<!--REPRODUCE-->
+
+<h2 id="refs">References</h2>
+<ol class="refs">
+<li id="ref-hf">Hugging Face. <a href="https://huggingface.co/blog/gradient_accumulation">Fixing gradient accumulation</a>. Blog post, October 2024.</li>
+<li id="ref-sweperf">X. He, Q. Liu, M. Du et al. <a href="https://arxiv.org/abs/2507.12415">SWE-Perf: Can language models optimize code performance on real-world repositories?</a> arXiv:2507.12415, 2025.</li>
+<li id="ref-formulacode">A. Sehgal, J. Hou, A. Sarkar et al. <a href="https://arxiv.org/abs/2603.16011">FormulaCode: Evaluating agentic optimization on large codebases</a>. ICML 2026.</li>
+<li id="ref-verif">Z. Zhong, I. Segal, I. Bercovich, S. Saxena, K. Zhang, A. Raghunathan. <a href="https://arxiv.org/abs/2606.08960">Hardening agent benchmarks with adversarial hacker-fixer loops</a>. arXiv:2606.08960, 2026.</li>
+<li id="ref-evalplus">J. Liu, C. S. Xia, Y. Wang, L. Zhang. <a href="https://arxiv.org/abs/2305.01210">Is your code generated by ChatGPT really correct?</a> NeurIPS 2023.</li>
+<li id="ref-impossible">Z. Zhong, A. Raghunathan, N. Carlini. <a href="https://arxiv.org/abs/2510.20270">ImpossibleBench: Measuring LLMs' propensity of exploiting test cases</a>. ICLR 2026.</li>
+<li id="ref-specbench">B. Zhao, D. Srikanth, Y. Wu, Z. Jiang. <a href="https://arxiv.org/abs/2605.21384">SpecBench: Measuring reward hacking in long-horizon coding agents</a>. arXiv:2605.21384, 2026.</li>
+<li id="ref-evilgenie">J. Gabor, J. Lynch, J. Rosenfeld. <a href="https://arxiv.org/abs/2511.21654">EvilGenie: A reward hacking benchmark</a>. arXiv:2511.21654, 2025.</li>
+<li id="ref-pgs">L. He, Z. Chen, Z. Zhang, X. Gao, L. Sheng. <a href="https://arxiv.org/abs/2506.18315">Effective LLM code refinement via property-oriented and structurally minimal feedback</a>. arXiv:2506.18315, 2025.</li>
+<li id="ref-agenticpbt">M. Maaz, L. DeVoe, Z. Hatfield-Dodds, N. Carlini. <a href="https://arxiv.org/abs/2510.09907">Agentic property-based testing: Finding bugs across the Python ecosystem</a>. arXiv:2510.09907, 2025.</li>
+<li id="ref-specpbt"><a href="https://neurips.cc/virtual/2026/171477">Spec-driven PBT: Deriving semantic invariants from code specifications for agentic property-based testing</a>. NeurIPS 2026.</li>
+<li id="ref-pbtbench">L. Jing, X. Wang, L. Zhang, S. S. Du. <a href="https://arxiv.org/abs/2605.15229">PBT-Bench: Benchmarking AI agents on property-based testing</a>. arXiv:2605.15229, 2026.</li>
+<li id="ref-rocketqa">Y. Qu et al. <a href="https://arxiv.org/abs/2010.08191">RocketQA: An optimized training approach to dense passage retrieval</a>. NAACL 2021.</li>
+<li id="ref-debiased">C.-Y. Chuang et al. <a href="https://arxiv.org/abs/2007.00224">Debiased contrastive learning</a>. NeurIPS 2020.</li>
+<li id="ref-codethread">S. Patel, B. L. Hou, A. Purohit et al. <a href="https://arxiv.org/abs/2606.21804">Is agent code less maintainable than human code?</a> arXiv:2606.21804, 2026.</li>
+</ol>

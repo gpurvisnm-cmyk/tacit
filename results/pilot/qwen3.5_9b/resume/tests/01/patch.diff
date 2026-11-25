@@ -1,0 +1,101 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..8aa0e9c 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,16 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
++        # Determine dim from config before model creation
++        dim = self.config["n"]  # This will be used to set the correct Linear layer size
++        
++        # Store dataset separately without attaching it as an attribute that gets pickled with the whole instance logic
++        # Actually, we just don't store x and y directly in a way that forces massive serialization
++        # We will access them via a method or property that rebuilds them
+         self.x, self.y = make_dataset(seed, n)
++
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = self.x.shape[1]  # Use actual dataset dim
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -45,6 +52,10 @@ class Trainer:
+         self.pos = 0
+         self.step_count = 0
+ 
++    def _get_dataset(self):
++        """Rebuilds the dataset deterministically from config."""
++        return make_dataset(self.config["seed"], self.config["n"])
++
+     def train_step(self):
+         bs = self.config["batch_size"]
+         if self.pos + bs > len(self.perm):
+@@ -52,10 +63,17 @@ class Trainer:
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        
++        # Rebuild dataset for this step only
++        x, y = self._get_dataset()
++        
++        x = x[idx]
+         if self.config["noise"]:
++            # Create a new generator for noise to ensure reproducibility within the step context logic
++            # though in the original it just used `self.gen`. Let's replicate original logic.
++            # Original: torch.randn(x.shape, generator=self.gen)
+             x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++        loss = nn.functional.mse_loss(self.model(x), y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -63,10 +81,44 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
+-
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Only save the essential state: config, model weights, optimizer state, scheduler state,
++    # random state, permutation, and position. Do NOT save x or y.
++    state = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "optimizer_state_dict": trainer.opt.state_dict(),
++        "scheduler_state_dict": trainer.sched.state_dict(),
++        "generator_state": trainer.gen.get_state(),
++        "permutation": trainer.perm.clone(),
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++    }
++    torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    
++    # Rebuild the trainer with provided config
++    trainer = Trainer(
++        seed=state["config"]["seed"],
++        n=state["config"]["n"],
++        batch_size=state["config"]["batch_size"],
++        lr=state["config"]["lr"],
++        optimizer=state["config"]["optimizer"],
++        warmup=state["config"]["warmup"],
++        total_steps=state["config"]["total_steps"],
++        noise=state["config"]["noise"]
++    )
++    
++    # Restore state
++    trainer.model.load_state_dict(state["model_state_dict"])
++    trainer.opt.load_state_dict(state["optimizer_state_dict"])
++    trainer.sched.load_state_dict(state["scheduler_state_dict"])
++    trainer.gen.set_state(state["generator_state"])
++    trainer.perm = state["permutation"]
++    trainer.pos = state["pos"]
++    trainer.step_count = state["step_count"]
++    
++    return trainer

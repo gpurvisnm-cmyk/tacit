@@ -1,0 +1,110 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..3275bc5 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,11 +28,15 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
++        
++        # Create dataset and extract dim from it to set model dimensions correctly
++        self.x, self.y = make_dataset(seed, n)
+         dim = self.x.shape[1]
++        
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
++        
+         if optimizer == "adamw":
+             self.opt = torch.optim.AdamW(self.model.parameters(), lr=lr, weight_decay=0.01)
+         else:
+@@ -40,6 +44,7 @@ class Trainer:
+ 
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
++        
+         self.gen = torch.Generator().manual_seed(seed + 1)
+         self.perm = torch.randperm(n, generator=self.gen)
+         self.pos = 0
+@@ -65,8 +70,78 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Save only necessary state to keep checkpoint small
++    state = {
++        "config": trainer.config,
++        "step_count": trainer.step_count,
++        "perm": trainer.perm,
++        "pos": trainer.pos,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "sched_last_epoch_count": trainer.sched.last_epoch,
++    }
++    torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    
++    config = state["config"]
++    seed = config["seed"]
++    n = config["n"]
++    
++    # Rebuild dataset
++    x, y = make_dataset(seed, n)
++    
++    # Rebuild model dimensions from saved state dict
++    model_sd = state["model_state_dict"]
++    dim = model_sd[0].shape[1]  # First Linear layer input dimension
++    
++    # Reconstruct model architecture
++    model = nn.Sequential(
++        nn.Linear(dim, 256), nn.GELU(), 
++        nn.Linear(256, 256), nn.GELU(), 
++        nn.Linear(256, 1)
++    )
++    model.load_state_dict(model_sd)
++    
++    # Rebuild optimizer
++    lr = config["lr"]
++    opt_name = config["optimizer"]
++    if opt_name == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=lr)
++    opt.load_state_dict(state["opt_state_dict"])
++    
++    # Rebuild scheduler with deterministic lr schedule function
++    warmup = config["warmup"]
++    total_steps = config["total_steps"]
++    def lr_func(s, w, t):
++        if w and s < w:
++            return (s + 1) / w
++        if t is None:
++            return 1.0
++        progress = min(1.0, (s - w) / max(1, t - w))
++        return 0.5 * (1 + math.cos(math.pi * progress))
++    
++    sched = torch.optim.lr_scheduler.LambdaLR(opt, functools.partial(lr_func, warmup=warmup, total_steps=total_steps))
++    sched.last_epoch = state["sched_last_epoch_count"]
++    
++    # Rebuild generator and permutation
++    gen = torch.Generator().manual_seed(seed + 1)
++    perm = torch.randperm(n, generator=gen)
++    
++    # Create Trainer instance manually to avoid re-running __init__
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = config
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    trainer.x, trainer.y = x, y
++    trainer.gen = gen
++    trainer.perm = perm
++    trainer.pos = state["pos"]
++    trainer.step_count = state["step_count"]
++    
++    return trainer

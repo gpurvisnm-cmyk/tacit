@@ -1,0 +1,89 @@
+{
+ "seed": 0,
+ "episodes": [
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 1,
+   "seed": 675490980
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 1,
+   "seed": 137943133
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 0,
+   "seed": 2134894795
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 1,
+   "seed": 1285719631
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 0,
+   "seed": 2584884586
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 0,
+   "seed": 605304766
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 1,
+   "seed": 1393755944
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 1,
+   "seed": 2335735371
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 0,
+   "seed": 1000715993
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 0,
+   "seed": 1598299186
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 1,
+   "seed": 3977577980
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 0,
+   "seed": 4232007389
+  }
+ ]
+}
