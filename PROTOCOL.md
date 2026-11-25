@@ -179,7 +179,7 @@ These were found after the data were collected. They are not amendments: the
 protocol above is what was run, and nothing in it was changed in response.
 
 **Output truncation.** Amendment A3 assumed a complete file fits in 2,048
-tokens. It often does not: 157 of 436 replies (36%) end before their code
+tokens. It often does not: 177 of 426 replies (42%) end before their code
 block closes, so the harness writes nothing for them. The rate differs by
 condition (most in `invariant`, whose replies are longest), and in 18 episodes
 no reply had a complete block, leaving the original file unchanged (11 of
