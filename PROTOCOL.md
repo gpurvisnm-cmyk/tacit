@@ -126,4 +126,40 @@ Before the comparative run, up to 2 episodes per task in `tests` and
 
 ## Amendments
 
-None.
+**A1 (2026-11-25, before any comparative episode).** The study runs on a
+local open-weight model instead of a hosted one, because no API budget is
+available. Changes to *Agent and controls*:
+
+- Model: `qwen3.5:9b` (Ollama, Q4 weights), thinking mode off, default
+  sampling temperature, per-episode seed recorded in the plan.
+- Scaffold: `tacit/scaffold.py` instead of Claude Code. With Claude Code's
+  ~30k-token system prompt the local model needed ~2.5 minutes per turn,
+  which made the study infeasible. The replacement has three tools (bash,
+  read_file, write_file) and a ~90-word system prompt. TASK.md is included in the
+  first user message, so every episode sees its condition's text.
+- Limits: 40 turns, 45 minutes wall clock, 32k-token context per episode.
+- Infrastructure failure now also covers a model-server error at any turn.
+
+Tasks, conditions, outcomes, sample size, analysis and failure coding are
+unchanged. The Claude Code path remains in the harness for hosted models.
+
+**A2 (2026-11-25, before any comparative episode).** The open-ended scaffold
+of A1 was piloted on one episode (`results/pilot/mini_scaffold/`): it reached
+the 45-minute limit after 29 turns (about 100 s per turn as context grew)
+without passing the visible tests. At that rate the study would need 70+
+machine-hours and most episodes would end in timeouts, so the scaffold is
+replaced by a test-feedback repair loop (`tacit/repair.py`):
+
+- The first message contains TASK.md, the file to change, and the visible test
+  file. The model replies with the complete new file.
+- The harness writes it and runs the visible tests. On failure, the test
+  output is returned and a corrected file requested, up to 4 attempts in
+  total. The model has no other tool.
+- Context 16k tokens; thinking off; seed per episode as before.
+
+This narrows the claim: results concern a model in a test-feedback loop, not
+an agent that explores the repository. Everything else is unchanged.
+
+The repair loop was piloted on 3 episodes, all in the `tests` condition (one
+`grad_accum`, two `resume`; `results/pilot/qwen3.5_9b/`), taking 4–14 minutes
+each. No changes followed from it.

@@ -1,0 +1,845 @@
+{
+ "seed": 0,
+ "episodes": [
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 7,
+   "seed": 2835598776
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 3,
+   "seed": 52126928
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 9,
+   "seed": 1710988645
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 3,
+   "seed": 3326954888
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 1,
+   "seed": 2384092215
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 9,
+   "seed": 1320935615
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 3,
+   "seed": 1022251531
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 2,
+   "seed": 3390723730
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 0,
+   "seed": 690794252
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 5,
+   "seed": 1417593649
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 7,
+   "seed": 2780898170
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 9,
+   "seed": 2246309497
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 3,
+   "seed": 3172820484
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 7,
+   "seed": 1650187134
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 5,
+   "seed": 3582850878
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 6,
+   "seed": 4166403206
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 5,
+   "seed": 257236036
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 9,
+   "seed": 1573424922
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 2,
+   "seed": 2974448926
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 6,
+   "seed": 1283761796
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 8,
+   "seed": 1369412608
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 7,
+   "seed": 74883273
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 3,
+   "seed": 2729240419
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 4,
+   "seed": 2018651346
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 8,
+   "seed": 318549491
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 4,
+   "seed": 1019769536
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 6,
+   "seed": 3536196588
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 5,
+   "seed": 2306316334
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 0,
+   "seed": 2134894795
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 7,
+   "seed": 3074964143
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 0,
+   "seed": 288743859
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 4,
+   "seed": 595194791
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 8,
+   "seed": 897466091
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 0,
+   "seed": 929519643
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 4,
+   "seed": 2642407795
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 3,
+   "seed": 2234414203
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 3,
+   "seed": 2285678601
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 2,
+   "seed": 3647551799
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 1,
+   "seed": 1393755944
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 2,
+   "seed": 387124621
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 2,
+   "seed": 1273586333
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 1,
+   "seed": 1797264727
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 5,
+   "seed": 1497783171
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 9,
+   "seed": 1760123159
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 6,
+   "seed": 3056056583
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 2,
+   "seed": 1948013638
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 5,
+   "seed": 1817039182
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 0,
+   "seed": 605304766
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 8,
+   "seed": 4157006995
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 4,
+   "seed": 4268796088
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 8,
+   "seed": 718258060
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 4,
+   "seed": 776039189
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 4,
+   "seed": 806001666
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 8,
+   "seed": 1910792441
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 4,
+   "seed": 457892312
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 5,
+   "seed": 1633621308
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 4,
+   "seed": 374875562
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 9,
+   "seed": 3821964750
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 8,
+   "seed": 968675369
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 3,
+   "seed": 3862346097
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 4,
+   "seed": 1479137323
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 1,
+   "seed": 137943133
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 2,
+   "seed": 2435942887
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 1,
+   "seed": 1285719631
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 1,
+   "seed": 1579917210
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 6,
+   "seed": 2522631678
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 3,
+   "seed": 1698045799
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 0,
+   "seed": 1598299186
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 0,
+   "seed": 4179455137
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 1,
+   "seed": 1714606373
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 1,
+   "seed": 675490980
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 2,
+   "seed": 4062790893
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 7,
+   "seed": 3240135057
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 6,
+   "seed": 276744596
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 6,
+   "seed": 358411240
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 6,
+   "seed": 3724868910
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 9,
+   "seed": 2160186373
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 0,
+   "seed": 2783380401
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 6,
+   "seed": 3447165579
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 8,
+   "seed": 2872871811
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 0,
+   "seed": 1000715993
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 5,
+   "seed": 1192078484
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 5,
+   "seed": 3933782501
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 9,
+   "seed": 115560559
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 1,
+   "seed": 3537908519
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 0,
+   "seed": 4232007389
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 2,
+   "seed": 3584808949
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "tests",
+   "index": 7,
+   "seed": 3780869480
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 9,
+   "seed": 647537814
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 7,
+   "seed": 1736046850
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 9,
+   "seed": 1357911976
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 8,
+   "seed": 535718273
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 7,
+   "seed": 998479378
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 0,
+   "seed": 472327617
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 8,
+   "seed": 4075079407
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 2,
+   "seed": 3340946976
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 9,
+   "seed": 3694902037
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 2,
+   "seed": 4282089631
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 6,
+   "seed": 4114907380
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 1,
+   "seed": 3977577980
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 6,
+   "seed": 3226405433
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "examples",
+   "index": 7,
+   "seed": 2404480016
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 4,
+   "seed": 4216490692
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "invariant",
+   "index": 7,
+   "seed": 3127943709
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "more_examples",
+   "index": 4,
+   "seed": 2727004072
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 5,
+   "seed": 1271874134
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 1,
+   "seed": 2335735371
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 8,
+   "seed": 670508862
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 6,
+   "seed": 1936822367
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 0,
+   "seed": 2584884586
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 1,
+   "seed": 1080060045
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 2,
+   "seed": 305213425
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "invariant",
+   "index": 5,
+   "seed": 2354428498
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "more_examples",
+   "index": 3,
+   "seed": 2955280054
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "grad_accum",
+   "condition": "tests",
+   "index": 5,
+   "seed": 791603389
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "examples",
+   "index": 3,
+   "seed": 2926447009
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "more_examples",
+   "index": 3,
+   "seed": 1611939099
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "examples",
+   "index": 7,
+   "seed": 2185474146
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "contrastive",
+   "condition": "tests",
+   "index": 9,
+   "seed": 1115229821
+  },
+  {
+   "model": "qwen3.5:9b",
+   "task": "resume",
+   "condition": "invariant",
+   "index": 8,
+   "seed": 2496249176
+  }
+ ]
+}
