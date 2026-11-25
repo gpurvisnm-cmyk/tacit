@@ -57,8 +57,8 @@ def cmd_run(args):
     for ep in todo[:args.limit]:
         d = run_dir(ep)
         _, meta = run_episode(ep["task"], ep["condition"], ep["model"], d,
-                              max_turns=args.max_turns, budget_usd=args.budget)
-        if meta["is_error"] and not meta["cost_usd"]:
+                              max_turns=args.max_turns, budget_usd=args.budget, base_url=args.base_url)
+        if meta["is_error"] and not meta["num_turns"] or meta["is_error"] and "API Error" in (meta["final_message"] or ""):
             # Infrastructure failure before the agent did anything (PROTOCOL.md, Exclusions):
             # archive the attempt so the episode is rerun, and stop rather than burn the plan.
             archive = RESULTS / "infra_failures" / f"{d.relative_to(RESULTS).as_posix().replace('/', '__')}__{time.time():.0f}"
@@ -105,6 +105,7 @@ def main():
     s.add_argument("--limit", type=int)
     s.add_argument("--max-turns", type=int, default=60)
     s.add_argument("--budget", type=float, default=3.0, help="per-episode USD cap")
+    s.add_argument("--base-url", help="Anthropic-compatible local server, e.g. http://localhost:11434 (Ollama)")
     s.set_defaults(fn=cmd_run)
     s = sub.add_parser("grade")
     s.add_argument("runs", nargs="*")

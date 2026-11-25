@@ -27,7 +27,7 @@ def git(ws, *args):
     return subprocess.run(["git", *args], cwd=ws, capture_output=True, text=True, check=True).stdout
 
 
-def run_episode(task, condition, model, out_dir, max_turns=60, budget_usd=3.0, timeout=1800):
+def run_episode(task, condition, model, out_dir, max_turns=60, budget_usd=3.0, timeout=1800, base_url=None):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     # Outside the repository, so nothing in the working tree points at the held-out checks.
@@ -40,6 +40,12 @@ def run_episode(task, condition, model, out_dir, max_turns=60, budget_usd=3.0, t
 
     venv_bin = str(Path(sys.executable).parent)
     env = {**os.environ, "PATH": venv_bin + os.pathsep + os.environ["PATH"], "VIRTUAL_ENV": str(Path(venv_bin).parent)}
+    if base_url:
+        # A local Anthropic-compatible server (e.g. Ollama). Background requests that
+        # Claude Code would send to a small hosted model are pointed at the same model.
+        env.update(ANTHROPIC_BASE_URL=base_url, ANTHROPIC_AUTH_TOKEN="local", ANTHROPIC_API_KEY="",
+                   ANTHROPIC_DEFAULT_HAIKU_MODEL=model, ANTHROPIC_SMALL_FAST_MODEL=model,
+                   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
     cmd = ["claude", "-p", AGENT_PROMPT, "--model", model,
            "--output-format", "stream-json", "--verbose",
            "--allowedTools", TOOLS, "--disallowedTools", DENIED,
@@ -69,7 +75,7 @@ def run_episode(task, condition, model, out_dir, max_turns=60, budget_usd=3.0, t
     patch = git(ws, "diff", "--cached", "HEAD", "--", ".", ":(exclude)__pycache__", ":(exclude).pytest_cache")
     (out_dir / "patch.diff").write_text(patch)
     meta = {
-        "task": task, "condition": condition, "model": model,
+        "task": task, "condition": condition, "model": model, "base_url": base_url,
         "exit_code": exit_code, "stderr": stderr[-2000:], "wall_s": wall,
         "cost_usd": result.get("total_cost_usd"), "num_turns": result.get("num_turns"),
         "usage": result.get("usage"), "stop": result.get("subtype"),
