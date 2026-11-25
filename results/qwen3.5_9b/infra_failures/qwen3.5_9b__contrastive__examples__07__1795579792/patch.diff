@@ -1,0 +1,55 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..979d72b 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,30 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    
++    # Compute all pairwise logits between queries and documents
++    # shape: [batch, batch]
++    logits = torch.matmul(q, d.T) / temperature
++    
++    # Identify positive positions for each query.
++    # row_idx: [0, 1, ..., batch-1]
++    # col_idx: doc_ids corresponding to each query's positive match
++    row_idx = torch.arange(batch_size, device=q.device)
++    
++    # Create a boolean mask where the positive matches are True and others False
++    pos_mask = torch.zeros((batch_size, batch_size), dtype=torch.bool, device=q.device)
++    pos_mask[row_idx, doc_ids] = True
++    
++    # Set non-positive logits to negative infinity so they contribute 0 to the softmax sum.
++    # Using -1e9 is numerically stable and effectively represents -inf for double precision.
++    logits_clamped = torch.where(pos_mask, logits, -1e9)
++    
++    # Compute log-softmax over rows (dim=1).
++    # F.log_softmax(x, dim=1)[i, j] = x[i, j] - log(sum_k exp(x[i, k]))
++    # The loss for query i is -log( exp(logits[i, pos]) / sum_j exp(logits[i, j]) )
++    # which simplifies to -(logits[i, pos] - logsumexp(logits[i, :])).
++    # This is exactly the negative of log_softmax at the positive position.
++    losses_per_sample = -F.log_softmax(logits_clamped, dim=1)[:, doc_ids]
++    
++    return losses_per_sample.mean()
