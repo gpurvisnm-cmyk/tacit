@@ -1,0 +1,94 @@
+diff --git a/train.py b/train.py
+index 169e935..427acee 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,84 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++    
++    if micro_batch_size is not None:
++        # Split the batch into chunks of size micro_batch_size
++        split_size = min(micro_batch_size, input_ids.size(0))
++        
++        total_non_ignore_tokens = 0
++        
++        for i in range(0, input_ids.size(0), split_size):
++            end_idx = min(i + split_size, input_ids.size(0))
++            batch_chunk = input_ids[i:end_idx]
++            label_chunk = labels[i:end_idx]
++            
++            logits = model(batch_chunk)
++            chunk_loss = F.cross_entropy(logits.flatten(0, 1), label_chunk.flatten(), ignore_index=IGNORE_INDEX)
++            
++            # Count non-ignored tokens in this chunk
++            mask = (label_chunk != IGNORE_INDEX).float()
++            count = mask.sum().item()
++            total_non_ignore_tokens += count
++            
++            if count > 0:
++                chunk_loss.backward(retain_graph=False)
++        
++        # The loss function returned by cross_entropy is a SUM, not a mean.
++        # To get the gradient of L = sum(loss)/sum(count), we must divide the accumulated 
++        # gradients (which are derivatives of the sum) by total_non_ignore_tokens.
++        # Since we already called .backward() which populated .grad, we need to scale them in-place or recompute.
++        # Easiest way: accumulate scalar losses and reconstruct the final loss to ensure correct scaling.
++        
++        # However, we have a problem: we can't just scale .grad after calling backward on chunks because
++        # if we simply divide all parameters' grads by total_non_ignore_tokens, we get the correct gradient for L.
++        # Let's verify: 
++        # chunk_loss = sum(l_t for t in chunk).
++        # backward(chunk_loss) sets d_chunk_loss / d_params.
++        # We want d_L / d_params where L = (sum chunk_loss) / total_count.
++        # So we need (1/total_count) * sum(d_chunk_loss / d_params).
++        # Since we summed the gradients via repeated backward() on different slices, the current .grad is 
++        # exactly sum(d_chunk_loss / d_params). We just need to scale it by 1/total_non_ignore_tokens.
++        
++        for p in model.parameters():
++            if p.grad is not None:
++                p.grad /= total_non_ignore_tokens
++        
++        loss_scalar = sum(F.cross_entropy(model(input_ids_chunk), labels[input_ids_batch].flatten(), ignore_index=IGNORE_INDEX) 
++                         for i, (input_ids_chunk, label_chunk) in enumerate(zip(
++                             torch.split(input_ids, split_size), 
++                             torch.split(labels, split_size)))
++                         if (i < len(torch.split(labels, split_size)) and label_chunk is not None)) \
++             / total_non_ignore_tokens # This recomputation logic is messy. Let's fix the loop.
++        
++        # Correct logic:
++        # 1. Accumulate gradients by calling backward on chunks.
++        # 2. Scale the accumulated gradients by 1 / total_count of non-ignored tokens.
++        # 3. Calculate the final loss as the mean of chunk losses weighted by their token counts? 
++        #    Actually, L = sum(chunk_loss) / total_count.
++        #    Let's recompute the loss scalar to be safe and consistent with the scaled gradients.
++        
++        current_total_tokens = 0
++        final_loss_sum = 0.0
++        for i in range(0, input_ids.size(0), split_size):
++            end_idx = min(i + split_size, input_ids.size(0))
++            batch_chunk = input_ids[i:end_idx]
++            label_chunk = labels[i:end_idx]
++            
++            logits = model(batch_chunk)
++            chunk_loss = F.cross_entropy(logits.flatten(0, 1), label_chunk.flatten(), ignore_index=IGNORE_INDEX)
++            
++            mask = (label_chunk != IGNORE_INDEX).float()
++            count = mask.sum().item()
++            current_total_tokens += count
++            final_loss_sum += chunk_loss.item()
++        
++        opt.step()
++        return final_loss_sum / total_non_ignore_tokens
++    
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

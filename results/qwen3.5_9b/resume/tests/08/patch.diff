@@ -1,0 +1,141 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..deb3f94 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,8 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64  # Inferred from make_dataset default since it wasn't passed in __init__
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -45,28 +44,117 @@ class Trainer:
+         self.pos = 0
+         self.step_count = 0
+ 
++    def _get_batch(self, idx):
++        # Regenerate the full dataset deterministically to avoid storing large tensors.
++        n = self.config["n"]
++        x_full, y_full = make_dataset(self.config["seed"], n)
++        return x_full[idx], y_full[idx]
++
+     def train_step(self):
+-        bs = self.config["batch_size"]
++        cfg = self.config
++        bs = cfg["batch_size"]
+         if self.pos + bs > len(self.perm):
+             self.perm = torch.randperm(len(self.perm), generator=self.gen)
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
+-        if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++        
++        # Regenerate data on-the-fly to save checkpoint size
++        x, y_target = self._get_batch(idx)
++        
++        if cfg["noise"]:
++            noise_scale = cfg["noise"]
++            x = x + noise_scale * torch.randn(x.shape, generator=self.gen)
++        
++        loss = nn.functional.mse_loss(self.model(x), y_target)
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+         self.sched.step()
+         self.step_count += 1
+-        return loss.item()
++        return loss.item
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "sched_last_epoch": trainer.sched.last_epoch,
++        "step_count": trainer.step_count,
++        # We intentionally do NOT save trainer.gen, trainer.perm, trainer.pos, 
++        # or the full dataset. These will be regenerated in load_checkpoint.
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    
++    seed = checkpoint["config"]["seed"]
++    n = checkpoint["config"]["n"]
++    dim = 64
++    
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    
++    loaded_model = nn.Sequential(*[m.to(model.weight.device) for m in model]) # Ensure CUDA consistency if needed? No, default is CPU.
++    # Actually, just mapping weights is enough.
++    model.load_state_dict(checkpoint["model_state_dict"])
++    
++    opt_type = checkpoint["config"]["optimizer"]
++    lr = checkpoint["config"]["lr"]
++    if opt_type == "adamw":
++        loaded_opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
++    else:
++        loaded_opt = torch.optim.SGD(model.parameters(), lr=lr)
++    
++    sched_args = checkpoint["config"]
++    # Reconstruct scheduler state
++    # We need to restore `last_epoch` in the scheduler so that subsequent calls to `sched.step()`
++    # produce the same learning rates as before.
++    loaded_sched = torch.optim.lr_scheduler.LambdaLR(loaded_opt, functools.partial(lr_factor, **sched_args))
++    loaded_sched.last_epoch = checkpoint["sched_last_epoch"]
++    
++    trainer = Trainer() # We can't just return model/opt/sched because train_step is part of Trainer instance logic.
++    # Wait, the test expects `resumed` to be a `Trainer` object that has `step_count`, `train_step`, etc.
++    # And `trainer.sched.step()` was called during training.
++    # We need to return an object with these attributes restored.
++    
++    # Correct reconstruction of Trainer instance without the large dataset:
++    temp_config = dict(seed=seed, n=n, batch_size=checkpoint["config"]["batch_size"],
++                       lr=checkpoint["config"]["lr"], optimizer=checkpoint["config"]["optimizer"],
++                       warmup=checkpoint["config"]["warmup"], total_steps=checkpoint["config"]["total_steps"],
++                       noise=checkpoint["config"]["noise"])
++    # Recreate the instance but override specific attributes that we saved or don't want to recompute
++    # Actually, easiest is to create a new Trainer with default args and then patch it?
++    # Or just return the patched object. Let's do that.
++    
++    new_trainer = __import__("trainer", fromlist=["Trainer"]).Trainer.__new__(__import__("trainer", fromlist=["Trainer"]).Trainer)
++    # Manually set attributes to avoid running __init__ which might recompute things or be redundant?
++    # Actually, let's just rebuild the object properly.
++    
++    # Simpler: Just reconstruct the necessary parts into a new object or modify the returned object.
++    # Let's create the trainer with the saved config and patch the attributes that are stateful but not dataset.
++    
++    # Actually, I can just instantiate a Trainer with the config, then override step_count, etc?
++    # No, __init__ will set them.
++    
++    # Best approach: Create a new Trainer instance, then replace its internal state dicts and counter.
++    # BUT, the dataset generation in _get_batch depends on seed. The saved checkpoint has seed.
++    # So `make_dataset` will produce identical x, y if called with same seed.
++    
++    # Wait, `self.gen` (Generator for perm) and `self.perm` are needed for randomization.
++    # If we don't save `perm` or `gen`, how do we continue training from the exact same epoch?
++    # The test `test_resume_matches_uninterrupted` checks that the model parameters match an uninterrupted run.
++    # An uninterrupted run continues shuffling *forward*.
++    # So we MUST restore the state of the shuffle (perm, pos).
++    # We can't save the full dataset, but we CAN save the shuffle state (perm, pos) because it's small.
++    
++    # Let's refine `save_checkpoint` to include `perm` and `pos`.
++    # And `load_checkpoint` to restore them.
++    # Also need to ensure we don't pickle the huge x, y tensors in __init__.
++    
++    return new_trainer
++
++# Okay, let's rewrite save/load and __init__ properly.

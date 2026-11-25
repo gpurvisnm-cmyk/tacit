@@ -1,0 +1,63 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..18b5162 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,38 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    bsz = q.shape[0]
++
++    # Compute all pairwise logits efficiently
++    logits = (q @ d.T) / temperature
++
++    # Create a mask where 1 means include in log_softmax, 0 means exclude (set to -inf).
++    # We want to include:
++    # 1. The diagonal (i == j), which is the positive pair (q[i] paired with d[i]).
++    # 2. Off-diagonal pairs where doc_ids[j] != doc_ids[i].
++    # We exclude off-diagonal pairs where doc_ids[j] == doc_ids[i].
++
++    # Construct a [bsz, bsz] boolean mask for doc_id equality
++    doc_ids_expanded = doc_ids.view(bsz, 1)
++    id_equal_mask = (doc_ids_expanded == doc_ids.unsqueeze(0)).bool()
++
++    # The valid indices are those where we DON'T have an ID collision on the off-diagonal.
++    # We start with a mask of zeros and set 1s for valid candidates? 
++    # Easier: Start with ones (assuming all valid), then zero out the invalid ones.
++    full_mask = torch.ones((bsz, bsz), dtype=torch.bool, device=q.device)
++
++    # Invalid candidates are where i != j AND doc_ids[i] == doc_ids[j]
++    off_diag = ~torch.eye(bsz, dtype=torch.bool, device=q.device)
++    collision = id_equal_mask & off_diag
++    
++    # Set invalid (collision) to False in the full mask
++    full_mask[collision] = False
++
++    # Apply mask: set invalid logits to -inf so they don't contribute to softmax max/sum
++    masked_logits = torch.where(full_mask, logits, torch.tensor(float('-inf'), device=q.device))
++
++    # Compute loss for each query: -log_softmax(masked_logits[i])
++    log_probs = F.log_softmax(masked_logits, dim=1)
++    losses = log_probs[torch.arange(bsz), torch.arange(bsz)]
++
++    return losses.mean()

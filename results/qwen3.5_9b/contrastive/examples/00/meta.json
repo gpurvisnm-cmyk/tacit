@@ -1,0 +1,19 @@
+{
+  "task": "contrastive",
+  "condition": "examples",
+  "model": "qwen3.5:9b",
+  "scaffold": "repair",
+  "base_url": null,
+  "seed": 929519643,
+  "wall_s": 477.199609041214,
+  "cost_usd": 0.0,
+  "num_turns": 4,
+  "stop": "attempts_exhausted",
+  "is_error": false,
+  "usage": {
+    "output_tokens": 4817
+  },
+  "final_message": "",
+  "tests_modified": false,
+  "workspace": "/var/folders/rl/b9t0f3h5511_vz_25nm89t000000gn/T/ws-k13l2s6q"
+}

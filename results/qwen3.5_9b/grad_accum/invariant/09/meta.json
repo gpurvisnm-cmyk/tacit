@@ -1,0 +1,19 @@
+{
+  "task": "grad_accum",
+  "condition": "invariant",
+  "model": "qwen3.5:9b",
+  "scaffold": "repair",
+  "base_url": null,
+  "seed": 1573424922,
+  "wall_s": 181.92631030082703,
+  "cost_usd": 0.0,
+  "num_turns": 3,
+  "stop": "tests_passed",
+  "is_error": false,
+  "usage": {
+    "output_tokens": 1761
+  },
+  "final_message": "```python\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nIGNORE_INDEX = -100\n\n\nclass TinyLM(nn.Module):\n    def __init__(self, vocab=97, dim=32):\n        super().__init__()\n        self.emb = nn.Embedding(vocab, dim)\n        self.mix = nn.Linear(dim, dim)\n        self.out = nn.Linear(dim, vocab)\n\n    def forward(self, input_ids):\n        h = self.emb(input_ids)\n        # Causal running mean over positions: each sequence is processed independently.\n        steps = torch.arange(1, h.shape[1] + 1, device=h.device).view(1, -1, 1)\n        h = h + h.cumsum(dim=1) / steps\n        return self.out(torch.tanh(self.mix(h)))\n\n\ndef train_step(model, opt, input_ids, labels, micro_batch_size=None):\n    \"\"\"One optimizer step on input_ids, labels of shape [batch, seq].\n\n    Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.\n    Returns the batch loss as a float.\n    \"\"\"\n    opt.zero_grad(set_to_none=True)\n    \n    if micro_batch_size is not None:\n        num_batches = input_ids.shape[0] // micro_batch_size\n        \n        total_loss_tensor = None\n        \n        for i in range(num_batches):\n            start_idx = i * micro_batch_size\n            end_idx = (i + 1) * micro_batch_size\n            \n            batch_input = input_ids[start_idx:end_idx]\n            batch_labels = labels[start_idx:end_idx]\n            \n            logits = model(batch_input)\n            micro_loss = F.cross_entropy(logits.flatten(0, 1), batch_labels.flatten(), ignore_index=IGNORE_INDEX)\n            \n            if total_loss_tensor is None:\n                total_loss_tensor = micro_loss.requires_grad_(True)\n            else:\n                total_loss_tensor += micro_loss\n        \n        loss = total_loss_tensor / num_batches\n        loss.backward()\n        opt.step()\n        return loss.item()\n    \n    else:\n        logits = model(input_ids)\n        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)\n        loss.backward()\n        opt.step()\n        return loss.item()\n```",
+  "tests_modified": false,
+  "workspace": "/var/folders/rl/b9t0f3h5511_vz_25nm89t000000gn/T/ws-17gqth0t"
+}

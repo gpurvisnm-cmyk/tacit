@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "1 failed, 2 passed in 1.16s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "max_abs_diff": 0.03422975912690163,
+        "ok": false
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "max_abs_diff": 0.00046401284635066986,
+        "ok": false
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "max_abs_diff": 0.0010627023875713348,
+        "ok": false
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "max_abs_diff": 0.0007665380835533142,
+        "ok": false
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "max_abs_diff": 0.006033346056938171,
+        "ok": false
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "max_abs_diff": 0.04324503242969513,
+        "ok": false
+      }
+    ],
+    "violation": true,
+    "improved": true,
+    "perf": {
+      "size_ratio": 21.006087833910534,
+      "base_bytes": 54607657,
+      "new_bytes": 2599611,
+      "base_s": 0.034379208023892716,
+      "new_s": 0.01301616698037833
+    }
+  }
+}

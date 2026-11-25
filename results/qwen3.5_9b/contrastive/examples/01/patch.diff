@@ -1,0 +1,46 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..96bb1dc 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,21 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    # Compute all pairwise dot products divided by temperature
++    logits = (q @ d.t()) / temperature
++    
++    # Create a mask of shape (batch, batch) where True means same doc_id.
++    # Broadcasting works correctly if both tensors are 1D.
++    same_doc_mask = torch.eq(doc_ids.unsqueeze(0), doc_ids.unsqueeze(1))
++    
++    # Set logits for negative samples to -inf. Use float('inf') as the fill value,
++    # and convert it to the correct dtype/device. Since we want very small softmax probs,
++    # we use a large positive number that gets negated in cross_entropy context? 
++    # Actually, cross_entropy expects log_probs. We set logits to -inf for negatives so exp(-inf)=0.
++    # torch.where(mask, tensor1, tensor2) takes tensor1 if mask is True, else tensor2.
++    # So we want: if same_doc_mask then logits (positive), else -inf.
++    negative_logit = torch.tensor(float('-inf'), dtype=logits.dtype, device=logits.device)
++    logits_safe = torch.where(same_doc_mask, logits, negative_logit)
++    
++    return F.cross_entropy(logits_safe, torch.arange(batch_size), reduction='mean')

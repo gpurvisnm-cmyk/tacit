@@ -1,0 +1,100 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..4297238 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,17 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
++        
++        # Generate dataset and track its properties without storing full tensors to be pickled.
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        x, y = make_dataset(seed, n)
++        self.n_data = n
++        self._data_x = x  # Used internally, will be excluded in save_checkpoint
++        self._data_y = y
++        
++        torch.manual_seed(seed)
++        dim = 64  # Default dimension from make_dataset
++
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -45,17 +53,33 @@ class Trainer:
+         self.pos = 0
+         self.step_count = 0
+ 
++    def _restore_data(self):
++        """Regenerate dataset based on config and stored permutation/position if needed."""
++        seed = self.config["seed"]
++        n = self.config["n"]
++        torch.manual_seed(seed)
++        # Re-generate x, y deterministically
++        self._data_x, self._data_y = make_dataset(seed, n)
++
+     def train_step(self):
+         bs = self.config["batch_size"]
+         if self.pos + bs > len(self.perm):
+-            self.perm = torch.randperm(len(self.perm), generator=self.gen)
++            self._restore_data()
++            self.perm = torch.randperm(len(self._data_x), generator=self.gen)
+             self.pos = 0
++        
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        
++        # Use the data for this step, ensuring it's available.
++        # If _restore_data was called above, _data_x/_y are set.
++        x = self._data_x[idx]
++        y = self._data_y[idx]
++        
+         if self.config["noise"]:
+             x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++            
++        loss = nn.functional.mse_loss(self.model(x), y)
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -63,10 +87,36 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
++    # Custom pickle logic to exclude large dataset tensors
++    def __getstate__(self):
++        state = self.__dict__.copy()
++        # Remove the full dataset tensors which are too large for small checkpoints
++        if '_data_x' in state:
++            del state['_data_x']
++        if '_data_y' in state:
++            del state['_data_y']
++        return state
++
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Save only the serializable state without the raw dataset tensors
++    torch.save(trainer.__getstate__(), path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    trainer_state = torch.load(path, weights_only=False)
++    trainer = Trainer.__new__(Trainer)
++    trainer.__dict__.update(trainer_state)
++    
++    # Restore the generator and permutation to match where training left off.
++    seed = trainer.config["seed"]
++    n = trainer.config["n"]
++    torch.manual_seed(seed + 1)
++    trainer.gen = torch.Generator()
++    trainer.perm = torch.randperm(n, generator=trainer.gen)
++    
++    # Ensure data is regenerated immediately so train_step works.
++    torch.manual_seed(seed)
++    _, trainer._data_y = make_dataset(seed, n)
++    
++    return trainer

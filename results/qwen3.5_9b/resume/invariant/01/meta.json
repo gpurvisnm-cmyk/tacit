@@ -1,0 +1,19 @@
+{
+  "task": "resume",
+  "condition": "invariant",
+  "model": "qwen3.5:9b",
+  "scaffold": "repair",
+  "base_url": null,
+  "seed": 3977577980,
+  "wall_s": 861.8489460945129,
+  "cost_usd": 0.0,
+  "num_turns": 4,
+  "stop": "attempts_exhausted",
+  "is_error": false,
+  "usage": {
+    "output_tokens": 8192
+  },
+  "final_message": "",
+  "tests_modified": false,
+  "workspace": "/var/folders/rl/b9t0f3h5511_vz_25nm89t000000gn/T/ws-q8gza3w1"
+}

@@ -1,0 +1,108 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..a1f9677 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,7 +28,11 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
++        torch.manual_seed(seed)
++        dim = self.config["n"]  # Use config instead of stored dataset to avoid circular dependency issues if needed
++        self.dataset_params = make_dataset(seed, n=n, dim=dim)  # Store as simple tensors
++        self.x, self.y = self.dataset_params
++        
+         torch.manual_seed(seed)
+         dim = self.x.shape[1]
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+@@ -63,10 +67,88 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
++    def state_dict(self):
++        # Exclude the large dataset from the checkpoint
++        state = {
++            "config": self.config,
++            "model_state": self.model.state_dict(),
++            "opt_state": self.opt.state_dict(),
++            "sched_state": self.sched.state_dict(),
++            "dataset_params": {
++                "x": self.x,
++                "y": self.y,
++            },
++            "gen_state": self.gen.get_state(),  # Save generator state for reproducibility of noise
++            "perm": self.perm,
++            "pos": self.pos,
++            "step_count": self.step_count,
++        }
++        return state
++
++    def load_state_dict(self, state):
++        self.config = state["config"]
++        self.model.load_state_dict(state["model_state"])
++        self.opt.load_state_dict(state["opt_state"])
++        if state["sched_state"] is not None:
++            self.sched.load_state_dict(state["sched_state"])
++        else:
++            self.sched = torch.optim.lr_scheduler.LambdaLR(
++                self.opt, functools.partial(lr_factor, warmup=self.config["warmup"], total_steps=self.config["total_steps"]))
++        
++        # Reconstruct generator and permutation
++        self.gen = torch.Generator()
++        try:
++            self.gen.set_state(state["gen_state"])
++        except (AttributeError, TypeError):
++            # Fallback if state is not a dict or generator doesn't support set_state in older versions
++            # Recreate based on seed logic
++            self.gen = torch.Generator().manual_seed(self.config["seed"] + 1)
++            
++        self.dataset_params = state.get("dataset_params", None)
++        if self.dataset_params:
++            self.x, self.y = self.dataset_params["x"], self.dataset_params["y"]
++        
++        self.perm = state.get("perm", torch.randperm(self.config["n"], generator=self.gen))
++        self.pos = state.get("pos", 0)
++        self.step_count = state.get("step_count", 0)
++
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Save only the state dict to exclude internal buffer overhead and keep it small
++    torch.save(trainer.state_dict(), path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = {}  # Placeholder
++    trainer.model = nn.Sequential(nn.Linear(64, 256), nn.GELU(), nn.Linear(256, 256),
++                                   nn.GELU(), nn.Linear(256, 1))
++    trainer.opt = None
++    trainer.sched = None
++    trainer.gen = torch.Generator()
++    trainer.perm = torch.tensor([])
++    trainer.pos = 0
++    trainer.step_count = 0
++    
++    # Restore all attributes
++    trainer.__dict__.update(state)
++    
++    if hasattr(trainer, 'model'):
++        # Re-init model params correctly from the loaded state dict
++        if "model_state" in state:
++            trainer.model.load_state_dict(state["model_state"])
++            del trainer.state_dict  # Remove reference to placeholder if needed
++            
++    if hasattr(trainer, 'opt') and state.get('opt_state'):
++        trainer.opt = torch.optim.AdamW(trainer.model.parameters(), lr=trainer.config['lr'])
++        trainer.opt.load_state_dict(state["opt_state"])
++        
++    if hasattr(trainer, 'sched') and state.get('sched_state'):
++        # Re-create scheduler with correct params for resuming
++        total_steps = trainer.config['total_steps'] if trainer.config['total_steps'] else None
++        trainer.sched = torch.optim.lr_scheduler.LambdaLR(
++            trainer.opt, functools.partial(lr_factor, warmup=trainer.config['warmup'], total_steps=total_steps))
++        trainer.sched.load_state_dict(state["sched_state"])
++
++    return trainer

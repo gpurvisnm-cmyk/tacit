@@ -1,0 +1,61 @@
+diff --git a/train.py b/train.py
+index 169e935..2d8b958 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,52 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
++    if micro_batch_size is None:
++        opt.zero_grad(set_to_none=True)
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    num_chunks = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++    total_loss = 0.0
++    accumulated_grads = {p: None for p in model.parameters()}
++    
++    # Zero gradients once at the beginning of the accumulation loop
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++
++    for i in range(num_chunks):
++        start_idx = i * micro_batch_size
++        end_idx = min(start_idx + micro_batch_size, len(input_ids))
++        
++        chunk_input = input_ids[start_idx:end_idx]
++        if len(labels.shape) == 2:
++            chunk_labels = labels[start_idx:end_idx]
++        else:
++            chunk_labels = labels[start_idx:end_idx]
++
++        logits = model(chunk_input)
++        loss = F.cross_entropy(logits.flatten(0, 1), chunk_labels.flatten(), ignore_index=IGNORE_INDEX)
++        
++        # Initialize gradient storage if needed (though zero_grad handles most params)
++        for p in model.parameters():
++            if accumulated_grads[p] is None and p.grad is not None:
++                accumulated_grads[p] = p.grad
++            elif accumulated_grads[p] is None and p.grad is not None:
++                # This case should be covered by zero_grad, but just in case
++                accumulated_grads[p] = p.grad
++        
++        loss.backward()
++        
++        # Accumulate gradients if this is not the first chunk (gradients already set)
++        for p in model.parameters():
++            if accumulated_grads[p] is None:
++                # First iteration: store the gradient directly
++                accumulated_grads[p] = p.grad
++            else:
++                # Subsequent iterations: add to existing gradient
++                torch.add(p.grad, accumulated_grads[p], out=accumulated_grads[p])
++
+     opt.step()
+-    return loss.item()
++    return total_loss

@@ -1,0 +1,87 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..391b592 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,62 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute all pairwise logits at once: shape [batch, batch]
++    logits = (q @ d.T) / temperature
++    
++    # Identify the column index in 'd' corresponding to the positive sample for each query.
++    pos_indices = doc_ids.long()
++    
++    # If there are duplicate document IDs in the batch, we must exclude all occurrences 
++    # of those duplicates from the negative set, keeping only the specific positive match.
++    # If all IDs are unique, the standard cross-entropy over the full matrix works perfectly.
++    
++    num_unique_docs = torch.unique(doc_ids).numel()
++    
++    if num_unique_docs == pos_indices.shape[0]:
++        # Case: All document IDs in the batch are unique.
++        # The set of negatives for query i is exactly all j != pos_indices[i].
++        # Since log_sum_exp(linear combination) = log(sum(exp(logits))), 
++        # summing over all columns (j=0..batch-1) correctly yields exp(pos) + sum(exp(negatives)).
++        max_logits, _ = torch.max(logits, dim=1)
++        stabilized = logits - max_logits.unsqueeze(1)
++        log_sum_exp = stabilized.exp().sum(dim=1).log() + max_logits
++        
++        # The loss for query i is: pos_logit - log_sum_exp(i)
++        losses = pos_indices.float() - log_sum_exp
++    else:
++        # Case: Duplicate document IDs exist.
++        # We must compute the sum of exp(logits) ONLY over {pos_index} U {j | doc_ids[j] != doc_ids[i]}.
++        # Strategy: Compute total sum over ALL columns, then subtract the terms where doc_ids[j] == doc_ids[i] 
++        # AND j is NOT the specific positive index for row i.
++        
++        # 1. Compute max and stabilized logits
++        max_logits, _ = torch.max(logits, dim=1)
++        stabilized = logits - max_logits.unsqueeze(1)
++        
++        # 2. Create mask of pairs (i, j) where doc_ids are identical
++        same_doc_mask = F.one_hot(doc_ids.long(), num_classes=torch.unique(doc_ids).max().item() + 1).sum(dim=0) == 1
++        
++        # This logic is complex due to varying number of duplicates per query. 
++        # Simpler robust approach: Explicitly construct the valid mask.
++        # We want to KEEP (i, j) if j == pos_indices[i] OR doc_ids[j] != doc_ids[i].
++        # This is equivalent to: NOT (doc_ids[j] == doc_ids[i] AND j != pos_indices[i])
++        
++        # Construct boolean tensor where True means 'is the specific positive index for this row'
++        # Shape [batch, batch]
++        is_positive_col = torch.arange(pos_indices.shape[0]).unsqueeze(1) == pos_indices.unsqueeze(0).long()
++        
++        # Construct boolean tensor where True means 'document ID matches for this row'
++        match_doc_mask = doc_ids.unsqueeze(0) == doc_ids.unsqueeze(1)
++        
++        # Valid candidates mask: (is_positive_col) OR (NOT match_doc_mask)
++        valid_candidates = is_positive_col | (~match_doc_mask)
++        
++        # Apply mask to stabilized logits (set invalid ones to -inf)
++        valid_logits = torch.where(valid_candidates, stabilized, float('-inf'))
++        
++        log_sum_exp = valid_logits.exp().sum(dim=1).log() + max_logits
++        
++        losses = pos_indices.float() - log_sum_exp
++
++    return losses.mean()

@@ -1,0 +1,83 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..c85c679 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,8 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -52,6 +51,12 @@ class Trainer:
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
++        
++        # Rebuild dataset from config since it is not stored in checkpoint
++        n = self.config["n"]
++        seed = self.config["seed"]
++        self.x, self.y = make_dataset(seed, n)
++        
+         x = self.x[idx]
+         if self.config["noise"]:
+             x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+@@ -65,8 +70,52 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "sched_state_dict": trainer.sched.state_dict(),
++        "gen_seed": trainer.gen.initial_seed(),
++        "perm": trainer.perm,
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    
++    config = checkpoint["config"]
++    model_params = checkpoint["model_state_dict"]
++    opt_params = checkpoint["opt_state_dict"]
++    sched_params = checkpoint["sched_state_dict"]
++    
++    dim = 64
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), 
++                           nn.Linear(256, 256), nn.GELU(), nn.Linear(256, 1))
++    model.load_state_dict(model_params)
++    
++    if config["optimizer"] == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=config["lr"])
++    opt.load_state_dict(opt_params)
++    
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=config["warmup"], total_steps=config["total_steps"]))
++    sched.load_state_dict(sched_params)
++    
++    gen = torch.Generator().manual_seed(checkpoint["gen_seed"])
++    perm = checkpoint["perm"]
++    
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = config
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    trainer.gen = gen
++    trainer.perm = perm
++    trainer.pos = checkpoint["pos"]
++    trainer.step_count = checkpoint["step_count"]
++    return trainer

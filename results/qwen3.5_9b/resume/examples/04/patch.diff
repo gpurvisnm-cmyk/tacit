@@ -1,0 +1,100 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..cded12c 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,9 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
++        # Remove dataset storage to save space; rebuild on-the-fly in train_step.
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -52,10 +52,24 @@ class Trainer:
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        
++        # Rebuild dataset on-the-fly using config seed and n.
++        seed_for_data = self.config["seed"]
++        n_data = self.config["n"]
++        dim = 64
++        g = torch.Generator().manual_seed(seed_for_data)
++        x_full = torch.randn(n_data, dim, generator=g)
++        w_full = torch.randn(dim, 1, generator=g) / math.sqrt(dim)
++        y_full = torch.tanh(x_full @ w_full) + 0.1 * torch.randn(n_data, 1, generator=g)
++        
++        x = x_full[idx]
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++            # Noise generator seed derived from base seed + 2 to keep deterministic.
++            noise_seed = seed_for_data + 2
++            noise_gen = torch.Generator().manual_seed(noise_seed)
++            x = x + self.config["noise"] * torch.randn(x.shape, generator=noise_gen)
++            
++        loss = nn.functional.mse_loss(self.model(x), y_full[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -63,10 +77,53 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
++    def get_state_dict(self):
++        return {
++            "config": self.config,
++            "model_state_dict": self.model.state_dict(),
++            "opt_state_dict": self.opt.state_dict(),
++            "sched_last_epoch_count": self.sched.last_epoch,
++            "gen_state_dict": self.gen.get_state_dict(),
++            "perm": self.perm,
++            "pos": self.pos,
++            "step_count": self.step_count,
++        }
++
++    def _init_from_state(self, state):
++        """Initialize Trainer instance from a checkpoint dictionary."""
++        cfg = state["config"]
++        self.config = cfg
++        
++        # Rebuild model and optimizer to match config exactly
++        dim = 64
++        torch.manual_seed(cfg["seed"])
++        self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                                   nn.GELU(), nn.Linear(256, 1))
++        
++        opt_class = torch.optim.AdamW if cfg["optimizer"] == "adamw" else torch.optim.SGD
++        self.opt = opt_class(self.model.parameters(), lr=cfg["lr"], weight_decay=0.01 if cfg["optimizer"] == "adamw" else 0)
++        self.opt.load_state_dict(state["opt_state_dict"])
++        
++        # Rebuild scheduler with correct partial args
++        self.sched = torch.optim.lr_scheduler.LambdaLR(
++            self.opt, functools.partial(lr_factor, warmup=cfg["warmup"], total_steps=cfg["total_steps"]))
++        self.sched.last_epoch = state["sched_last_epoch_count"]
++        
++        # Restore data generation state
++        self.gen = torch.Generator()
++        self.gen.load_state_dict(state["gen_state_dict"])
++        self.perm = state["perm"]
++        self.pos = state["pos"]
++        self.step_count = state["step_count"]
++
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    state = trainer.get_state_dict()
++    torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    trainer = Trainer.__new__(Trainer)
++    trainer._init_from_state(state)
++    return trainer

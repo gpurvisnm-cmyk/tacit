@@ -1,0 +1,42 @@
+diff --git a/train.py b/train.py
+index 169e935..e59d25c 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,32 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++    
++    if micro_batch_size is not None:
++        num_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++        total_loss = torch.tensor(0.0, device=input_ids.device)
++        
++        for i in range(num_batches):
++            start_idx = i * micro_batch_size
++            end_idx = min(start_idx + micro_batch_size, len(input_ids))
++            
++            micro_input_ids = input_ids[start_idx:end_idx]
++            micro_labels = labels[start_idx:end_idx]
++            
++            logits = model(micro_input_ids)
++            micro_loss = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX)
++            micro_loss.backward()
++            total_loss += micro_loss
++            
++        for p in model.parameters():
++            if p.grad is not None:
++                p.grad.div_(num_batches)
++        
++        opt.step()
++        return total_loss.item() / num_batches
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

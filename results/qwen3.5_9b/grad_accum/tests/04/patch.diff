@@ -1,0 +1,35 @@
+diff --git a/train.py b/train.py
+index 169e935..4d7660b 100644
+--- a/train.py
++++ b/train.py
+@@ -27,6 +27,30 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
++    
++    if micro_batch_size is not None:
++        # Split into micro-batches for gradient accumulation
++        total_loss = 0.0
++        
++        n_samples = len(input_ids)
++        num_batches = int((n_samples + micro_batch_size - 1) // micro_batch_size)
++        
++        for i in range(0, n_samples, micro_batch_size):
++            end_idx = min(i + micro_batch_size, n_samples)
++            batch_input = input_ids[i:end_idx]
++            batch_labels = labels[i:end_idx]
++            
++            # Compute forward and backward for current batch
++            logits = model(batch_input)
++            loss = F.cross_entropy(logits.flatten(0, 1), batch_labels.flatten(), ignore_index=IGNORE_INDEX)
++            
++            loss.backward(retain_graph=True)
++            total_loss += loss.item() / micro_batch_size
++        
++        opt.step()
++        return total_loss
++    
++    # No accumulation: process full batch as before
+     logits = model(input_ids)
+     loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+     loss.backward()

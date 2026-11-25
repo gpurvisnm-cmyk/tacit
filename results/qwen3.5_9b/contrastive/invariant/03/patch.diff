@@ -1,0 +1,121 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..4835348 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,96 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute all pairwise similarities between queries and documents
++    logits = q @ d.T / temperature
++    
++    # Identify unique document IDs to form the set K for the denominator sum.
++    # torch.unique returns sorted unique values and a mapping `inv` where inv[i] is the
++    # group ID of doc_ids[i]. The number of unique docs is n_unique.
++    _, inv = torch.unique(doc_ids, return_inverse=True)
++    n_unique = inv.numel()
++    
++    if n_unique == 0:
++        return torch.tensor(0.0, device=q.device)
++
++    # Find the index of the first occurrence of each unique document group.
++    # This creates a list of column indices from 'logits' that correspond to the set K.
++    # Since we want exactly one instance per unique ID (the first one encountered),
++    # we find where the group ID changes in `inv`.
++    if n_unique == 1:
++        reps = torch.tensor([0], device=q.device)
++    else:
++        # Indices where the group changes: these are the start of new unique groups.
++        # We add 0 to handle the very first element, but need to filter the result 
++        # to ensure we get exactly one index per unique value starting from 0.
++        change_indices = torch.where(inv[1:] != inv[:-1])[0] + 1
++        # The first element (index 0) always starts a new group, so it's always in reps.
++        # But if n_unique > 1, `change_indices` will contain indices >= 1.
++        # We need to ensure index 0 is included if the first doc_id defines group 0?
++        # Actually, `inv[0]` is always 0 because unique returns sorted values and maps first occurrence to 0.
++        # So `inv[1:] != inv[:-1]` finds changes at indices >= 1.
++        # We must include index 0 manually if it's a start of a group (which it always is).
++        reps = torch.cat([torch.tensor([0], device=q.device), change_indices])
++
++    # Now we need to extract columns from `logits` specified by `reps`.
++    # The result should be shape [batch, n_unique] where row i contains similarities
++    # of query i with all unique documents in order of `reps`.
++    
++    if n_queries := q.shape[0] > 0:
++        # Create a tensor of column indices for the gather operation.
++        # We want to select columns [reps[0], reps[1], ..., reps[n_unique-1]] for every row in logits.
++        # `logits` shape is [B, B]. We want output [B, n_unique].
++        # PyTorch advanced indexing: result[i] = logits[i, cols[i]].
++        # Since cols are the same for all rows, we can create a 2D index tensor.
++        
++        # Construct row indices [0, 1, ..., B-1] repeated for each column? No.
++        # We need an index array of shape [B, n_unique] where entry (i, j) is reps[j].
++        # We can create this by expanding `reps` to [B, n_unique] (which just repeats the list).
++        col_indices = reps.unsqueeze(0).expand(q.shape[0], -1)
++        
++        # Gather the selected logits.
++        # `logits` is 2D. We want to index it with row indices (implicit or explicit) and col_indices.
++        # If we simply do `logits[col_idx]`, it expects 2D indexing.
++        # Let's create the full index tensor: rows = [0..B-1], cols = reps for each row.
++        row_indices = torch.arange(q.shape[0], device=q.device).unsqueeze(1)
++        indices_for_gather = torch.cat([row_indices.unsqueeze(-1), col_indices], dim=-1) # Not exactly
++        
++        # Simpler approach for 2D gather:
++        # Create a tensor of shape (B, n_unique) where each row is `reps`.
++        # We can achieve this by using `torch.index_select` in a loop? No.
++        # We can use `torch.take_along_dim` if we create the right view.
++        # Or simply: 
++        selected_logits = logits[torch.arange(q.shape[0], device=q.device).unsqueeze(1).expand_as(col_indices), col_indices]
++
++    else:
++        return torch.tensor(0.0)
++    
++    # Compute softmax and loss for each query over the unique set K.
++    # `selected_logits` is [B, n_unique].
++    # For query i, positive score is at index `inv[i]` in this list.
++    losses = -F.log_softmax(selected_logits, dim=1)
++    
++    # The loss for query i is the value at its specific positive position.
++    # We need to pick the element corresponding to the paired document for each query.
++    # In `selected_logits`, the positive score for query i is at column index `inv[i]`.
++    losses_per_query = selected_logits.gather(1, inv.unsqueeze(0).expand(q.shape[0], 1)) # This gathers the whole row? No.
++    
++    # Correct gathering of diagonal elements based on mapping:
++    # We want element [i, inv[i]] from `selected_logits`.
++    # Create indices tensor: rows = i, cols = inv[i].
++    row_idx = torch.arange(q.shape[0], device=q.device).unsqueeze(1)
++    col_idx = inv.unsqueeze(0).expand(q.shape[0, 1)
++    
++    selected_scores = selected_logits[row_idx, col_idx] # [B, B] flattened? No.
++    # `torch.index_select` is not direct with two tensors like this without `advanced_indexing`.
++    # Actually `logits[i, j]` can be accessed by `(row_indices, col_indices)` if they are 2D and broadcastable?
++    # `selected_logits` is [B, n_unique].
++    # `row_idx` is [B, 1], `col_idx` is [B, B]? No.
++    
++    # Let's do this step carefully:
++    # We want `selected_scores` of shape [B] where selected_scores[i] = selected_logits[i, inv[i]].
++    # Using advanced indexing:
++    batch_indices = torch.arange(q.shape[0], device=q.device)
++    final_loss_per_query = -F.log_softmax(selected_logits, dim=1).gather(1, inv.unsqueeze(0).expand_as(inv))
++    
++    return final_loss_per_query.mean()

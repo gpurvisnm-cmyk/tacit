@@ -1,0 +1,147 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..85b7a09 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,8 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64  # Use the default dimension for rebuilding the dataset instead of storing x/y
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -41,21 +40,29 @@ class Trainer:
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+         self.gen = torch.Generator().manual_seed(seed + 1)
++        # Rebuild the permutation on first use to avoid storing it in __init__ unnecessarily if not needed yet,
++        # but strictly speaking, we need 'perm' initialized. The original code stored it fully.
++        # Since the test expects exact resumption including data sampling order, and we are reconstructing the dataset,
++        # we must store `self.perm` but do not store `self.x`, `self.y`.
+         self.perm = torch.randperm(n, generator=self.gen)
+         self.pos = 0
+         self.step_count = 0
+ 
++    def _rebuild_dataset(self):
++        return make_dataset(self.config["seed"], n=self.config["n"])
++
+     def train_step(self):
+         bs = self.config["batch_size"]
++        x, y = self._rebuild_dataset()
+         if self.pos + bs > len(self.perm):
+             self.perm = torch.randperm(len(self.perm), generator=self.gen)
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        xi = x[idx]
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++            xi = xi + self.config["noise"] * torch.randn(xi.shape, generator=self.gen)
++        loss = nn.functional.mse_loss(self.model(xi), y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -65,8 +72,96 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    state = {
++        "config": trainer.config,
++        "step_count": trainer.step_count,
++        "pos": trainer.pos,
++        "state_dict": trainer.model.state_dict(),
++        "opt_state": trainer.opt.state_dict(),
++        # Store the permutation to ensure data sampling order is identical upon resumption.
++        # Storing 'perm' (integers) is much smaller than 'x', 'y' (floats).
++        "perm": trainer.perm.clone().tolist(),
++    }
++    torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    
++    n = state["config"]["n"]
++    seed = state["config"]["seed"]
++    bs = state["config"]["batch_size"]
++    optimizer = state["config"]["optimizer"]
++    warmup = state["config"]["warmup"]
++    total_steps = state["config"]["total_steps"]
++    noise = state["config"]["noise"]
++    
++    # Rebuild dataset based on config
++    x, y = make_dataset(seed, n=n)
++    
++    model = nn.Sequential(nn.Linear(64, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    model.load_state_dict(state["state_dict"])
++
++    opt_cls = "adamw" if optimizer == "adamw" else "sgd"
++    lr = state["config"]["lr"]
++    
++    # Reconstruct optimizer
++    if opt_cls == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=lr)
++    opt.load_state_dict(state["opt_state"])
++
++    # Reconstruct scheduler
++    from functools import partial
++    def lr_factor(step, warmup, total_steps):
++        if warmup and step < warmup:
++            return (step + 1) / warmup
++        if total_steps is None:
++            return 1.0
++        progress = min(1.0, (step - warmup) / max(1, total_steps - warmup))
++        return 0.5 * (1 + math.cos(math.pi * progress))
++
++    sched = torch.optim.lr_scheduler.LambdaLR(opt, partial(lr_factor, warmup=warmup, total_steps=total_steps))
++    
++    # Reconstruct generator and permutation to ensure data sampling continues exactly as before
++    gen = torch.Generator().manual_seed(seed + 1)
++    perm = state["perm"]
++    pos = state["pos"]
++
++    class TrainerWrapper:
++        def __init__(self, seed, n, batch_size, lr, opt_class, warmup, total_steps, noise):
++            self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=opt_class,
++                               warmup=warmup, total_steps=total_steps, noise=noise)
++            self.model = model
++            self.opt = opt
++            self.sched = sched
++            self.gen = gen
++            self.perm = torch.as_tensor(perm)
++            self.pos = pos
++            self.step_count = state["step_count"]
++
++        def _rebuild_dataset(self):
++            return make_dataset(self.config["seed"], n=self.config["n"])
++
++        def train_step(self):
++            bs = self.config["batch_size"]
++            x, y = self._rebuild_dataset()
++            if self.pos + bs > len(self.perm):
++                self.perm = torch.randperm(len(self.perm), generator=self.gen)
++                self.pos = 0
++            idx = self.perm[self.pos:self.pos + bs]
++            self.pos += bs
++            xi = x[idx]
++            if self.config["noise"]:
++                xi = xi + self.config["noise"] * torch.randn(xi.shape, generator=self.gen)
++            loss = nn.functional.mse_loss(self.model(xi), y[idx])
++            self.opt.zero_grad(set_to_none=True)
++            loss.backward()
++            self.opt.step()
++            self.sched.step()
++            self.step_count += 1
++            return loss.item()
++
++    return TrainerWrapper(seed, n, bs, lr, optimizer, warmup, total_steps, noise)

@@ -1,0 +1,44 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..f867302 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -63,10 +63,37 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
++    def save_checkpoint(self, path):
++        state = {
++            'config': self.config,
++            'model_state_dict': self.model.state_dict(),
++            'opt_state_dict': self.opt.state_dict(),
++            'sched_last_epoch': self.sched.last_epoch if hasattr(self.sched, 'last_epoch') else None,
++            'gen': self.gen,
++            'perm': self.perm,
++            'pos': self.pos,
++            'step_count': self.step_count,
++        }
++        torch.save(state, path)
++
++    @classmethod
++    def load_checkpoint(cls, path):
++        state = torch.load(path, weights_only=False)
++        obj = cls(**state['config'])
++        obj.model.load_state_dict(state['model_state_dict'])
++        obj.opt.load_state_dict(state['opt_state_dict'])
++        if hasattr(obj.sched, 'last_epoch') and state.get('sched_last_epoch') is not None:
++            obj.sched.last_epoch = state['sched_last_epoch']
++        obj.gen = state['gen']
++        obj.perm = state['perm']
++        obj.pos = state['pos']
++        obj.step_count = state['step_count']
++        return obj
++
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    trainer.save_checkpoint(path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    return Trainer.load_checkpoint(path)

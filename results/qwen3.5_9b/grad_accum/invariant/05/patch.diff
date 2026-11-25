@@ -1,0 +1,51 @@
+diff --git a/train.py b/train.py
+index 169e935..7faea27 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,42 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++
++    if micro_batch_size is not None:
++        # Split into chunks of size up to micro_batch_size
++        batch_size = input_ids.shape[0]
++        num_chunks = (batch_size + micro_batch_size - 1) // micro_batch_size
++        all_losses = []
++        for i in range(num_chunks):
++            start = i * micro_batch_size
++            end = min((i + 1) * micro_batch_size, batch_size)
++            chunk_ids = input_ids[start:end]
++            chunk_labels = labels[start:end]
++            logits = model(chunk_ids)
++            loss = F.cross_entropy(
++                logits.flatten(0, 1), 
++                chunk_labels.flatten(), 
++                ignore_index=IGNORE_INDEX
++            )
++            all_losses.append(loss)
++            loss.backward()
++
++        # Average the gradients from each micro-batch
++        for p in model.parameters():
++            if p.grad is not None:
++                p.grad.data.div_(len(all_losses))
++
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++
+     opt.step()
+-    return loss.item()
++    
++    # If we did accumulation, return the average of micro-batch losses
++    if micro_batch_size is not None:
++        loss_item = torch.mean(torch.stack(all_losses)).item()
++    else:
++        loss_item = (lambda x: x.item())(loss)
++        
++    return loss_item

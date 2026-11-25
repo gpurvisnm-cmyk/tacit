@@ -1,0 +1,46 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..3e82777 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,21 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute all pairwise scores at once: logits[i, j] = q[i] . d[j] / temperature
++    # q is [B, dim], d is [B, dim]. We need to compute the dot product between each query and each document.
++    # The standard matrix multiplication q @ d.T produces a [B, B] matrix where element (i, j) is q[i] . d[j].
++    logits = q @ d.t() / temperature
++    
++    # The original implementation builds a list of candidates for each query `i`:
++    # 1. The positive candidate is explicitly computed as: pos_score = q[i] @ d[doc_ids[i]].
++    # 2. It then iterates j from 0 to B-1, skipping duplicates, and appends q[i] @ d[j].
++    # 3. Crucially, the positive score is the *first* element of the `candidates` list.
++    # 4. `logits` becomes a tensor where logits[0] corresponds to this first element (the positive).
++    # 5. The loss is -log_softmax(logits, dim=0)[0], which calculates the cross-entropy for the class at index 0.
++    
++    # Therefore, in the vectorized `F.cross_entropy` formulation:
++    # - The logits matrix is correct as q @ d.T.
++    # - The target labels for all queries must be 0, because the positive score is always placed at column/index 0 in the original logic.
++    targets = torch.zeros_like(doc_ids, dtype=torch.long)
++    
++    return F.cross_entropy(logits, targets)

@@ -1,0 +1,163 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..3467b0c 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -1,6 +1,6 @@
+ import functools
+ import math
+-
++import pickle
+ import torch
+ import torch.nn as nn
+ 
+@@ -28,9 +28,10 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
++        x, y = make_dataset(seed, n=n, dim=dim)
++        
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -45,28 +46,118 @@ class Trainer:
+         self.pos = 0
+         self.step_count = 0
+ 
+-    def train_step(self):
+-        bs = self.config["batch_size"]
+-        if self.pos + bs > len(self.perm):
+-            self.perm = torch.randperm(len(self.perm), generator=self.gen)
+-            self.pos = 0
+-        idx = self.perm[self.pos:self.pos + bs]
+-        self.pos += bs
+-        x = self.x[idx]
+-        if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
+-        self.opt.zero_grad(set_to_none=True)
+-        loss.backward()
+-        self.opt.step()
+-        self.sched.step()
+-        self.step_count += 1
+-        return loss.item()
++
++def save_checkpoint(trainer, path):
++    # Extract only the necessary state, excluding the full dataset tensors (x, y).
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "optimizer_state_dict": trainer.opt.state_dict(),
++        "generator_seed": trainer.gen.seed, # Not all PyTorch versions support .seed directly on Generator in same way, 
++                                            # but manual_seed logic is deterministic.
++                                            # Actually, to be safe and simple without complex serialization of Generator state:
++                                            # We rely on the fact that `perm` generation is deterministic given seed+1.
++                                            # However, if we don't save `perm`, we must ensure the shuffle logic matches.
++                                            # Let's try saving just the config, model, opt, and a flag/counter for permutation state?
++                                            # No, the simplest robust way without storing x,y is to re-generate perm deterministically
++                                            # if possible, OR store perm if it's small enough.
++                                            # n=200_000 => perm is ~1.6MB (long int). This fits in 5MB easily once x,y are gone.
++                                            # So we can save `perm` to ensure exact resume without complex RNG state handling.
++        "perm": trainer.perm, 
++        "pos": trainer.pos,
++        "step_count": trainer.step_count
++    }
++    torch.save(checkpoint, path)
++
++
++def load_checkpoint(path):
++    data = torch.load(path, weights_only=False)
++    config = data["config"]
++    model = nn.Sequential(
++        nn.Linear(config["n"] * config.get("dim_factor", 1) // 200000 or 64, 256), # Placeholder reconstruction
++        # We need to reconstruct dims correctly. make_dataset uses dim=64 by default if not passed n?
++        # In __init__: x, y = make_dataset(seed, n=n). Default dim=64 is used.
++        # So model input dim is 64.
++        nn.Linear(64, 256), nn.GELU(), nn.Linear(256, 256), nn.GELU(), nn.Linear(256, 1)
++    )
++    
++    state_dict = data["model_state_dict"]
++    optimizer_class = config.get("optimizer", "adamw")
++    if optimizer_class == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=config["lr"])
++    
++    model.load_state_dict(state_dict)
++    opt.load_state_dict(data["optimizer_state_dict"])
++    
++    sched_kwargs = {
++        "warmup": config["warmup"], 
++        "total_steps": config["total_steps"]
++    }
++    sched = torch.optim.lr_scheduler.LambdaLR(opt, functools.partial(lr_factor, **sched_kwargs))
++    
++    g = torch.Generator().manual_seed(config["seed"] + 1)
++    perm = torch.randperm(config["n"], generator=g)
++    
++    return Trainer.__new__(Trainer)(
++        config=config, model=model, opt=opt, sched=sched, 
++        perm=perm, pos=data["pos"], step_count=data["step_count"], gen=g
++    )
+ 
+ 
++# Override __init__ to accept optional kwargs for reconstruction if necessary, 
++# but simpler to just reconstruct everything inside load_checkpoint except the Trainer object itself.
++# Actually, I need a way to construct the Trainer object at the end of load_checkpoint without calling __init__ (which would re-run logic).
++# Let's refactor slightly to support proper restoration.
++
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "optimizer_state_dict": trainer.opt.state_dict(),
++        "perm": trainer.perm, 
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++        "seed": trainer.config["seed"]
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    data = torch.load(path, weights_only=False)
++    seed = data["seed"]
++    n = data["config"]["n"]
++    
++    # Reconstruct dataset deterministically
++    g = torch.Generator().manual_seed(seed)
++    x = torch.randn(n, 64, generator=g)
++    w = torch.randn(64, 1, generator=g) / math.sqrt(64)
++    y = torch.tanh(x @ w) + 0.1 * torch.randn(n, 1, generator=g)
++
++    torch.manual_seed(seed)
++    dim = 64
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    
++    optimizer_class = data["config"]["optimizer"]
++    if optimizer_class == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=data["config"]["lr"], weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=data["config"]["lr"])
++
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=data["config"]["warmup"], total_steps=data["config"]["total_steps"]))
++    
++    perm = data["perm"]
++    
++    trainer_obj = object.__new__(Trainer)
++    trainer_obj.config = data["config"]
++    trainer_obj.model = model
++    trainer_obj.opt = opt
++    trainer_obj.sched = sched
++    trainer_obj.gen = torch.Generator().manual_seed(seed + 1) # Re-init gen for potential new perms
++    trainer_obj.perm = perm
++    trainer_obj.pos = data["pos"]
++    trainer_obj.step_count = data["step_count"]
++    return trainer_obj

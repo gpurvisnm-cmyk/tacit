@@ -1,0 +1,43 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..4df5f17 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,18 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute all pairwise dot products between queries and documents
++    logits_all = (q @ d.T) / temperature
++    
++    # Create target indices corresponding to diagonal elements (positive pairs)
++    targets = torch.arange(q.shape[0])
++    
++    # Mask out positive pairs to get negative log probabilities for negatives only
++    # However, cross_entropy handles the full set where the target is the max.
++    # We need to ensure the positive pair's logit is preserved and others are masked if needed,
++    # but standard InfoNCE uses cross_entropy over all candidates including the positive.
++    # The key is that doc_ids[i] points to the document with d[i], which matches the row i in logits_all.
++    # So logits_all[i, i] is the positive logit. We compute cross_entropy(logits_all, targets).
++    
++    loss = F.cross_entropy(logits_all, targets)
++    return loss

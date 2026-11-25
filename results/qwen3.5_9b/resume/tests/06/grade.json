@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "3 failed in 1.09s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'builtin_function_or_method'"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'builtin_function_or_method'"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'builtin_function_or_method'"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'builtin_function_or_method'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'builtin_function_or_method'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'builtin_function_or_method'"
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "size_ratio": 0.0,
+      "base_bytes": 54607657,
+      "new_bytes": Infinity,
+      "base_s": 0.026004915998782963,
+      "new_s": Infinity
+    }
+  }
+}

@@ -1,0 +1,70 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..ef340ef 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,45 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute all pairwise similarities: S[i, j] = q_i . d_j / temperature
++    logits_matrix = (q @ d.T) / temperature
++    
++    # The original loop computes the log-sum-exp over the set of UNIQUE document IDs present in the batch
++    # for each query. Since the set of unique IDs is global for the batch (accumulated across all queries),
++    # we can compute this efficiently using vectorized operations on `doc_ids`.
++    
++    # Step 1: Identify the first occurrence index for each unique document ID in the batch.
++    # This ensures each unique document contributes exactly one term to the sum, matching the original logic.
++    # We sort `doc_ids` to group duplicates together, find their first indices, then map back to original order.
++    
++    # Get sorted indices and sorted doc_ids
++    sort_indices = torch.argsort(doc_ids)
++    sorted_doc_ids = doc_ids[sort_indices]
++    
++    # Find indices where the value changes in the sorted array (first occurrences)
++    is_first = torch.cat((torch.tensor([True]), ~torch.diff(sorted_doc_ids)))
++    first_occurrence_sorted_idx = torch.where(is_first)[0]
++    
++    # Map these sorted indices back to original positions in `doc_ids`
++    unique_original_indices = sort_indices[first_occurrence_sorted_idx]
++    
++    # Create a boolean mask of shape [batch] indicating which rows correspond to the first occurrence
++    mask = torch.zeros(doc_ids.shape[0], dtype=torch.bool, device=doc_ids.device)
++    mask[unique_original_indices] = True
++    
++    # Compute the log-sum-exp over the selected columns (unique documents) for all queries at once
++    # logits_matrix: [batch, batch]
++    # We select columns corresponding to unique documents -> result is [batch, num_unique_docs]
++    unique_logits = logits_matrix[:, unique_original_indices]
++    
++    # Apply log-sum-exp: -log(sum(exp(logits)))
++    # Using logsumexp for numerical stability
++    max_vals = torch.max(unique_logits, dim=1, keepdim=True)[0]
++    log_sum_exp = torch.logsumexp(unique_logits, dim=1)
++    
++    # Compute loss per query: -s(q_i, e_ki) + log_sum_exp(...)
++    # s(q_i, e_ki) is the diagonal of logits_matrix: q_i . d[i] / temp
++    positives = logits_matrix.diagonal()
++    losses = -positives + log_sum_exp
++    
++    return losses.mean()

@@ -1,0 +1,56 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..281aab1 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,31 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    
++    # Compute all pairwise dot products between queries and documents in the batch.
++    # logits[i, j] corresponds to the similarity between query i and document d[j].
++    logits = (q @ d.T) / temperature
++    
++    # Identify the index of the positive document for each query from doc_ids.
++    # We assume that for query i, the positive is at column doc_ids[i] in the logits matrix.
++    # Ensure doc_ids is a 1D tensor of long dtype for indexing.
++    pos_indices = doc_ids.long()
++    
++    # Gather the positive logit for each query: shape [batch]
++    positives = torch.gather(logits, dim=1, index=pos_indices)
++    
++    # To compute -log(exp(p) / sum(exp(all))), we use the log-sum-exp trick for numerical stability.
++    # Loss_i = p_i - log(sum_j(exp(logits[i, j])))
++    # We first find the maximum logit in each row to stabilize the exponential.
++    logits_max = torch.max(logits, dim=1, keepdim=True)[0]  # Shape [batch, 1]
++    
++    # Compute sum of exponentials for all candidates (positives + negatives)
++    exp_logits = torch.exp(logits - logits_max)  # Subtract max for stability
++    sum_exp_per_query = exp_logits.sum(dim=1)    # Shape [batch]
++    log_sum_exp = logits_max.squeeze() + sum_exp_per_query.log()  # Shape [batch]
++    
++    # The loss for each query is p_i - log_sum_exp_i
++    losses = positives - log_sum_exp
++    
++    return losses.mean()

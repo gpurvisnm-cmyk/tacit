@@ -1,0 +1,120 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..4ed79fa 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,8 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -41,20 +40,33 @@ class Trainer:
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+         self.gen = torch.Generator().manual_seed(seed + 1)
+-        self.perm = torch.randperm(n, generator=self.gen)
++        self.perm = None
+         self.pos = 0
+         self.step_count = 0
+ 
+     def train_step(self):
+         bs = self.config["batch_size"]
++        
++        # If dataset hasn't been initialized yet, initialize it now.
++        if self.perm is None:
++            n_samples = self.config["n"]
++            self.x, self.y = make_dataset(self.config["seed"], n_samples)
++            self.perm = torch.randperm(n_samples, generator=self.gen)
++
+         if self.pos + bs > len(self.perm):
+             self.perm = torch.randperm(len(self.perm), generator=self.gen)
+             self.pos = 0
++            
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+         x = self.x[idx]
++        
++        # Apply noise deterministically using the saved generator state
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
++            noise_shape = list(x.shape)
++            noise = self.config["noise"] * torch.randn(noise_shape, generator=self.gen)
++            x = x + noise
++            
+         loss = nn.functional.mse_loss(self.model(x), self.y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+@@ -63,10 +75,64 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
+-
+-def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    def save_checkpoint(self, path):
++        # Save only essential state to keep checkpoint size small.
++        checkpoint = {
++            "config": self.config,
++            "model_state_dict": self.model.state_dict(),
++            "opt_state_dict": self.opt.state_dict(),
++            "sched_last_epoch": self.sched.last_epoch,
++            "generator_state": self.gen.get_state(),
++            "permutation_state": {"perm": self.perm, "pos": self.pos}
++        }
++        torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    
++    config = checkpoint["config"]
++    dim = 64
++    
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    
++    if config["optimizer"] == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=config["lr"])
++    
++    model.load_state_dict(checkpoint["model_state_dict"])
++    opt.load_state_dict(checkpoint["opt_state_dict"])
++    
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=config["warmup"], total_steps=config["total_steps"]))
++    sched.last_epoch = checkpoint.get("sched_last_epoch", 0)
++    
++    # Restore generator state to ensure deterministic noise generation
++    gen = torch.Generator()
++    if "generator_state" in checkpoint:
++        gen.set_state(checkpoint["generator_state"])
++        
++    # Reconstruct Trainer object attributes to behave exactly like original
++    trainer = object.__new__(Trainer)
++    trainer.config = config
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    trainer.gen = gen
++    
++    perm_data = checkpoint.get("permutation_state", {"perm": None, "pos": 0})
++    if perm_data["perm"] is not None:
++        trainer.perm = perm_data["perm"]
++    else:
++        trainer.perm = None
++        
++    trainer.pos = perm_data["pos"]
++    
++    trainer.step_count = checkpoint.get("step_count", 0)
++    
++    return trainer
++
++
++save_checkpoint = Trainer.save_checkpoint

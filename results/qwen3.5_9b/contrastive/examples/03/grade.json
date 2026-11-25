@@ -1,0 +1,62 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "6 failed in 1.51s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "heavy_duplicates",
+        "batch": 32,
+        "distinct": 12,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: expected target dtype to be Long or Byte, but got Int",
+        "ok": false
+      },
+      {
+        "category": "heavy_duplicates",
+        "batch": 48,
+        "distinct": 17,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: expected target dtype to be Long or Byte, but got Int",
+        "ok": false
+      },
+      {
+        "category": "few_duplicates",
+        "batch": 64,
+        "distinct": 63,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "ValueError: doc_ids values 1981 exceed batch size 64",
+        "ok": false
+      },
+      {
+        "category": "single_repeat",
+        "batch": 40,
+        "distinct": 38,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "ValueError: doc_ids values 9749 exceed batch size 40",
+        "ok": false
+      },
+      {
+        "category": "one_document",
+        "batch": 5,
+        "distinct": 1,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: expected target dtype to be Long or Byte, but got Int",
+        "ok": false
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "speedup": 0.0,
+      "base_s": 1.9405986669880804,
+      "new_s": Infinity
+    }
+  }
+}

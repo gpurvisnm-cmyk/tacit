@@ -1,0 +1,72 @@
+diff --git a/train.py b/train.py
+index 169e935..d07ae64 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,64 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
++    b = input_ids.shape[0]
++    
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++
++    if micro_batch_size is not None:
++        num_steps = (b + micro_batch_size - 1) // micro_batch_size
++        total_loss_sum = 0.0
++        
++        for i in range(num_steps):
++            start = i * micro_batch_size
++            end = min(start + micro_batch_size, b)
++            
++            batch_chunk = input_ids[start:end]
++            label_chunk = labels[start:end]
++            
++            logits_chunk = model(batch_chunk)
++            
++            # Compute cross entropy per token. Shape: [B, Seq].
++            # We need the sum of losses for only valid tokens.
++            loss_per_token = F.cross_entropy(
++                logits_chunk.flatten(0, 1), 
++                label_chunk.flatten(), 
++                ignore_index=IGNORE_INDEX, 
++                reduction='none'
++            )
++            
++            # Mask out invalid tokens (IGNORE_INDEX).
++            # label_chunk is [B, Seq], so flatten is [N]. loss_per_token is also [N].
++            valid_mask = label_chunk != IGNORE_INDEX
++            chunk_loss_sum = loss_per_token[valid_mask].sum()
++            
++            total_loss_sum += chunk_loss_sum
++            
++            # Backward pass accumulates gradients because we don't zero_grad inside the loop.
++            # retain_graph=True is implicitly handled by not re-zeroing and letting PyTorch chain ops?
++            # No, we must call backward on the sum of scalars? No, loss_per_token[valid_mask].sum() is a scalar.
++            chunk_loss_sum.backward(retain_graph=True)
++
++        # The accumulated gradients correspond to d(SumLoss)/dw.
++        # We need d(AvgLoss)/dw = d(SumLoss / TotalValidTokens)/dw = (1/TotalValidTokens) * d(SumLoss)/dw.
++        total_valid_tokens = (labels != IGNORE_INDEX).sum().item()
++        if total_valid_tokens > 0:
++            for p in model.parameters():
++                if p.grad is not None:
++                    p.grad.div_(total_valid_tokens)
++    
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++
+     opt.step()
++    
++    if micro_batch_size is not None:
++        total_valid_tokens = (labels != IGNORE_INDEX).sum().item()
++        loss = total_loss_sum / total_valid_tokens if total_valid_tokens > 0 else 0.0
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++
+     return loss.item()

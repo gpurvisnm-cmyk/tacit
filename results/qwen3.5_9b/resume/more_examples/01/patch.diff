@@ -1,0 +1,104 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..90a063e 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,10 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        # Get dimension by creating a sample dataset and taking its shape
++        sample_x = make_dataset(seed, 1)[0]
++        dim = sample_x.shape[1]
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -41,21 +42,33 @@ class Trainer:
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+         self.gen = torch.Generator().manual_seed(seed + 1)
+-        self.perm = torch.randperm(n, generator=self.gen)
++        # Store dataset generation parameters instead of the full data
++        self.dataset_params = {"seed": seed, "n": n, "dim": dim}
++        self.perm = None
+         self.pos = 0
+         self.step_count = 0
+ 
++    def get_dataset(self):
++        x, y = make_dataset(**self.dataset_params)
++        return x, y
++
+     def train_step(self):
++        x, y = self.get_dataset()
+         bs = self.config["batch_size"]
++        # Initialize perm if not set (e.g., for the first step after a reset)
++        if self.perm is None:
++            self.perm = torch.randperm(len(x), generator=self.gen)
++            self.pos = 0
++        
+         if self.pos + bs > len(self.perm):
+-            self.perm = torch.randperm(len(self.perm), generator=self.gen)
++            self.perm = torch.randperm(len(x), generator=self.gen)
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        x_bs = x[idx]
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++            x_bs = x_bs + self.config["noise"] * torch.randn(x_bs.shape, generator=self.gen)
++        loss = nn.functional.mse_loss(self.model(x_bs), y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -65,8 +78,45 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "optimizer_state_dict": trainer.opt.state_dict(),
++        "scheduler_last_epoch_count": trainer.sched.last_epoch,
++        "generator_state_dict": trainer.gen.get_state_dict(),
++        "dataset_params": trainer.dataset_params,
++        "perm": trainer.perm.clone() if trainer.perm is not None else None,
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    dim = checkpoint["dataset_params"]["dim"]
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(),
++                           nn.Linear(256, 256), nn.GELU(), nn.Linear(256, 1))
++    model.load_state_dict(checkpoint["model_state_dict"])
++
++    opt_class = torch.optim.AdamW if checkpoint["config"]["optimizer"] == "adamw" else torch.optim.SGD
++    kwargs = {"lr": checkpoint["config"]["lr"], "weight_decay": 0.01}
++    opt = opt_class(model.parameters(), **kwargs)
++    
++    scheduler = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=checkpoint["config"]["warmup"], total_steps=checkpoint["config"]["total_steps"]))
++    scheduler.last_epoch = checkpoint["scheduler_last_epoch_count"]
++
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = checkpoint["config"]
++    trainer.opt = opt
++    trainer.sched = scheduler
++    trainer.dataset_params = checkpoint["dataset_params"]
++    trainer.gen = torch.Generator().manual_seed(checkpoint["config"]["seed"] + 1)
++    if checkpoint["perm"] is not None:
++        trainer.perm = checkpoint["perm"].clone()
++    else:
++        trainer.perm = None
++    trainer.pos = checkpoint["pos"]
++    trainer.step_count = checkpoint["step_count"]
++    return trainer

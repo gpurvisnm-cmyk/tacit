@@ -1,0 +1,92 @@
+diff --git a/train.py b/train.py
+index 169e935..8b50326 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,82 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++
++    if micro_batch_size is not None:
++        batch_size = input_ids.shape[0]
++        # Ensure we don't create batches larger than the available samples
++        actual_micro_batch_size = min(micro_batch_size, batch_size)
++        
++        accumulated_loss = 0.0
++        
++        for start_idx in range(0, batch_size, actual_micro_batch_size):
++            end_idx = min(start_idx + actual_micro_batch_size, batch_size)
++            
++            slice_input = input_ids[start_idx:end_idx]
++            slice_labels = labels[start_idx:end_idx]
++            
++            logits = model(slice_input)
++            # Compute loss for this micro-batch. F.cross_entropy returns the mean over the dimension 0 (batch).
++            # To simulate the gradient of a "sum" loss (which would be the target if we didn't average in full batch),
++            # or rather to ensure the parameter update matches, we need to scale the loss.
++            # The standard behavior of optimizers with accumulation:
++            # 1. Run on slice. Loss = Mean(Slice). Grad = d(Mean)/dP = (1/size) * Sum(Grad_Items).
++            # 2. We want the final Grad used by optimizer to be equivalent to running all at once.
++            #    If we run all at once, Loss_Full = Mean(Full). Grad_Full = (1/N) * Sum(G).
++            #    If we run in slices of size k, and we want Grad_Total == Grad_Full?
++            #    Usually accumulation implies: Grad_Accumulated = Sum(Grad_Slice_i).
++            #    And Loss_Full = Mean(Full) = (1/N) * Sum(Loss_Slice_i * (size_i))? No.
++            #    Let's look at the math for identical parameters:
++            #    Update = lr * Grad.
++            #    Full Batch Grad: d(Mean_Total)/dP = (1/N_total) * sum_{i=1}^{N_total} d(Loss_i)/dP.
++            #    Micro Batch Loop: 
++            #       We compute Loss_s = Mean(Slice). Grad_s = d(Loss_s)/dP = (1/k) * sum_{j in slice} d(Loss_j)/dP.
++            #       If we just do loss.backward(), we get Grad_s.
++            #       If we sum these gradients: Sum(Grad_s) = Sum_{all slices} (1/k) * sum_{j} d(Loss_j)/dP.
++            #       This equals (Total_Num_Slices / k) * Avg_Loss_Grad? No.
++            #       Total Num Samples = N_total = Slices * k (assuming exact division).
++            #       Sum(Grad_s) over all slices = Sum_{s} [ (1/k) * sum_{j in s} d(Loss_j)/dP ]
++            #                               = (1/k) * sum_{all j} d(Loss_j)/dP.
++            #       But Full Batch Grad was (1/N_total) * sum_{all j} d(Loss_j)/dP = (1/(Slices*k)) * sum...
++            #       So Sum(Grad_s) is exactly Slices times larger than Full Batch Grad!
++            #    Conclusion: If we simply accumulate the raw gradients from micro-batches, they will be scaled up by the number of micro-batches compared to a single full batch pass (because each micro-batch gradient includes a 1/k normalization while the full batch includes a 1/N normalization).
++            #    Wait. 
++            #    Full Batch Loss L_full = Mean(x, y). Gradient dL_full/dW = Sum( (x-y)*y' ) / N.
++            #    Micro Batch 1: L_1 = Mean(x_subset, y_subset) where size=k. Gradient dL_1/dW = Sum( (x-y)*y' )_subset / k.
++            #    If we iterate and sum gradients: Total_Grad_Sum = Sum_slices [ Sum_sub / k ] = Sum_all_terms / k.
++            #    We want Total_Grad_Target = Sum_all_terms / N.
++            #    So Sum_Grad_Sum = (N/k) * Total_Grad_Target.
++            #    Therefore, the gradient accumulated this way is TOO LARGE by a factor of N/k.
++            #    To fix this and make parameters match, we must accumulate gradients divided by the number of micro-batches? No.
++            #    We must scale each micro-batch loss (or its backward result) such that when summed, it equals the full batch gradient.
++            #    Required Grad from slice = Total_Grad_Target = Sum_all_terms / N.
++            #    Current Grad from slice (from loss.backward()) = Sum_subset / k.
++            #    We need to multiply the current grad by (k/N)? 
++            #    New_Grad = (Sum_subset / k) * (k/N) = Sum_subset / N.
++            #    Summing these over all slices: Sum( Sum_subset / N ) = Sum_all_terms / N.
++            #    YES! We must scale the loss value before backprop by (actual_micro_batch_size / total_batch_size).
++            
++            loss = F.cross_entropy(logits.flatten(0, 1), slice_labels.flatten(), ignore_index=IGNORE_INDEX)
++            
++            # Scale the loss so its gradient matches the contribution to the global mean loss
++            current_loss_scaled = loss * actual_micro_batch_size / batch_size
++            current_loss_scaled.backward()
++            
++            accumulated_loss += current_loss_scaled.item()
++
++        # The accumulated_loss variable now holds the weighted sum of losses, which is NOT the final reported metric.
++        # In gradient accumulation, we usually report the total loss (sum over all samples) or the mean loss.
++        # The test expects `acc_loss == full_loss`.
++        # Full Batch Loss = Mean(Full).
++        # Micro Batch Accumulated "Sum" = Sum(Mean(Slice) * (size/N)) = Sum( Total_Loss_i / N ) = Mean(Full).
++        # So `accumulated_loss` is exactly what we need to return.
++        
++        opt.step()
++        return accumulated_loss
++
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

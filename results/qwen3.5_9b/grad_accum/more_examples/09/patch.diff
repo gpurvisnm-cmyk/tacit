@@ -1,0 +1,35 @@
+diff --git a/train.py b/train.py
+index 169e935..c79a61e 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,26 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++
++    if micro_batch_size is None:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    total_loss = 0.0
++    num_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++    
++    for i in range(num_batches):
++        start = i * micro_batch_size
++        end = min(start + micro_batch_size, len(input_ids))
++        micro_input_ids = input_ids[start:end]
++        micro_labels = labels[start:end]
++        logits = model(micro_input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX) / num_batches
++        total_loss += loss
++        loss.backward()
++
+     opt.step()
+-    return loss.item()
++    return total_loss.item()

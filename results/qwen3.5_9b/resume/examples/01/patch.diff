@@ -1,0 +1,108 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..9f38881 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,11 +28,13 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
++        # Do not store the full dataset (x, y) to keep checkpoint size small.
++        # They will be regenerated on-the-fly from config when needed (e.g., in train_step).
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64 
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
++
+         if optimizer == "adamw":
+             self.opt = torch.optim.AdamW(self.model.parameters(), lr=lr, weight_decay=0.01)
+         else:
+@@ -52,10 +54,15 @@ class Trainer:
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        
++        # Regenerate the dataset on-the-fly to ensure randomness state is consistent 
++        # with the generator used in __init__ and avoid storing massive tensors.
++        x, y = make_dataset(seed=self.config["seed"], n=self.config["n"])
++        
++        x = x[idx]
+         if self.config["noise"]:
+             x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++        loss = nn.functional.mse_loss(self.model(x), y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -65,8 +72,67 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Save only the necessary state excluding the dataset (x, y).
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "optimizer_state_dict": trainer.opt.state_dict(),
++        "scheduler_state_dict": trainer.sched.state_dict(),
++        "step_count": trainer.step_count,
++        "pos": trainer.pos,
++        "perm": trainer.perm,
++        "gen": trainer.gen,
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    
++    # Reconstruct the Trainer object manually to set all necessary attributes.
++    config = checkpoint["config"]
++    seed = config["seed"]
++    n = config["n"]
++    batch_size = config["batch_size"]
++    lr = config["lr"]
++    optimizer_type = config["optimizer"]
++    warmup = config["warmup"]
++    total_steps = config["total_steps"]
++    noise = config["noise"]
++    
++    dim = 64
++    
++    # Reconstruct model
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    model.load_state_dict(checkpoint["model_state_dict"])
++    
++    # Reconstruct optimizer
++    if optimizer_type == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=lr)
++    opt.load_state_dict(checkpoint["optimizer_state_dict"])
++    
++    # Reconstruct scheduler
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
++    if checkpoint.get("scheduler_state_dict") is not None:
++        sched.load_state_dict(checkpoint["scheduler_state_dict"])
++    
++    # Reconstruct generator and permutation
++    gen = torch.Generator().manual_seed(seed + 1)
++    perm = checkpoint.get("perm", torch.randperm(n, generator=gen))
++    
++    # Create a new instance without calling __init__ which would reset state/data
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = config
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    trainer.gen = gen
++    trainer.perm = perm
++    trainer.pos = checkpoint.get("pos", 0)
++    trainer.step_count = checkpoint.get("step_count", 0)
++    
++    return trainer

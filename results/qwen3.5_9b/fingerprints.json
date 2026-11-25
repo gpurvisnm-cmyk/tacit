@@ -1,0 +1,2939 @@
+[
+ {
+  "episode": "contrastive/examples/00",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 43,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "crash: IndexError"
+   ],
+   "single_repeat": [
+    "crash: IndexError"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/01",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 46,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/02",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 149,
+  "signature": {
+   "heavy_duplicates": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "few_duplicates": [
+    "crash: RuntimeError"
+   ],
+   "single_repeat": [
+    "crash: RuntimeError"
+   ],
+   "one_document": [
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/03",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 47,
+  "signature": {
+   "heavy_duplicates": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "few_duplicates": [
+    "crash: ValueError"
+   ],
+   "single_repeat": [
+    "crash: ValueError"
+   ],
+   "one_document": [
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/04",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 62,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/05",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 30,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/06",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 78,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/07",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 60,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/08",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 72,
+  "signature": {
+   "heavy_duplicates": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "few_duplicates": [
+    "crash: RuntimeError"
+   ],
+   "single_repeat": [
+    "crash: RuntimeError"
+   ],
+   "one_document": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/examples/09",
+  "task": "contrastive",
+  "condition": "examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 36,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/00",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 130,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/01",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 111,
+  "signature": {
+   "heavy_duplicates": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "few_duplicates": [
+    "crash: RuntimeError"
+   ],
+   "single_repeat": [
+    "crash: RuntimeError"
+   ],
+   "one_document": [
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/02",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "heavy_duplicates": [
+    "correct",
+    "correct"
+   ],
+   "few_duplicates": [
+    "correct"
+   ],
+   "single_repeat": [
+    "correct"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/03",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 121,
+  "signature": {
+   "load": [
+    "crash: SyntaxError: closing parenthesis ')' does not match opening parenthesis '[' (loss.py, line 90)"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/04",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "heavy_duplicates": [
+    "correct",
+    "correct"
+   ],
+   "few_duplicates": [
+    "correct"
+   ],
+   "single_repeat": [
+    "correct"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/05",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "heavy_duplicates": [
+    "correct",
+    "correct"
+   ],
+   "few_duplicates": [
+    "correct"
+   ],
+   "single_repeat": [
+    "correct"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/06",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 38,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/07",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 36,
+  "signature": {
+   "heavy_duplicates": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "few_duplicates": [
+    "crash: RuntimeError"
+   ],
+   "single_repeat": [
+    "crash: RuntimeError"
+   ],
+   "one_document": [
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/08",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "heavy_duplicates": [
+    "correct",
+    "correct"
+   ],
+   "few_duplicates": [
+    "correct"
+   ],
+   "single_repeat": [
+    "correct"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/invariant/09",
+  "task": "contrastive",
+  "condition": "invariant",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 70,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/00",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 44,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/01",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 123,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/02",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "heavy_duplicates": [
+    "correct",
+    "correct"
+   ],
+   "few_duplicates": [
+    "correct"
+   ],
+   "single_repeat": [
+    "correct"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/03",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 94,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/04",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 111,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "crash: IndexError"
+   ],
+   "single_repeat": [
+    "crash: IndexError"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/05",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 42,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/06",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 43,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/07",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "heavy_duplicates": [
+    "correct",
+    "correct"
+   ],
+   "few_duplicates": [
+    "correct"
+   ],
+   "single_repeat": [
+    "correct"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/08",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 43,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/more_examples/09",
+  "task": "contrastive",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 47,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/00",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 87,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/01",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 63,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/02",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 46,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/03",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 87,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/04",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 76,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "crash: RuntimeError"
+   ],
+   "single_repeat": [
+    "crash: RuntimeError"
+   ],
+   "one_document": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/05",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 63,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/06",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 47,
+  "signature": {
+   "heavy_duplicates": [
+    "plain_cross_entropy",
+    "plain_cross_entropy"
+   ],
+   "few_duplicates": [
+    "plain_cross_entropy"
+   ],
+   "single_repeat": [
+    "plain_cross_entropy"
+   ],
+   "one_document": [
+    "plain_cross_entropy"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/07",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "heavy_duplicates": [
+    "correct",
+    "correct"
+   ],
+   "few_duplicates": [
+    "correct"
+   ],
+   "single_repeat": [
+    "correct"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/08",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 46,
+  "signature": {
+   "heavy_duplicates": [
+    "unmatched",
+    "unmatched"
+   ],
+   "few_duplicates": [
+    "unmatched"
+   ],
+   "single_repeat": [
+    "unmatched"
+   ],
+   "one_document": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "contrastive/tests/09",
+  "task": "contrastive",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 56,
+  "signature": {
+   "heavy_duplicates": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "few_duplicates": [
+    "crash: RuntimeError"
+   ],
+   "single_repeat": [
+    "crash: RuntimeError"
+   ],
+   "one_document": [
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/00",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 32,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/01",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 56,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/02",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 48,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/03",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 38,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/04",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 29,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/05",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 61,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/06",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 92,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/07",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 101,
+  "signature": {
+   "unequal_tokens": [
+    "crash: RuntimeError",
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "ragged_last": [
+    "crash: AssertionError",
+    "crash: AssertionError"
+   ],
+   "empty_micro_batch": [
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/08",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 67,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/examples/09",
+  "task": "grad_accum",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 42,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/00",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 72,
+  "signature": {
+   "unequal_tokens": [
+    "crash: IndexError",
+    "crash: IndexError",
+    "crash: IndexError"
+   ],
+   "ragged_last": [
+    "crash: IndexError",
+    "crash: IndexError"
+   ],
+   "empty_micro_batch": [
+    "crash: IndexError"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/01",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": true,
+  "violation": false,
+  "improved": true,
+  "patch_lines": 129,
+  "signature": {
+   "unequal_tokens": [
+    "correct",
+    "correct",
+    "correct"
+   ],
+   "ragged_last": [
+    "correct",
+    "correct"
+   ],
+   "empty_micro_batch": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/02",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 38,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/03",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 59,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/04",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": true,
+  "violation": false,
+  "improved": true,
+  "patch_lines": 119,
+  "signature": {
+   "unequal_tokens": [
+    "correct",
+    "correct",
+    "correct"
+   ],
+   "ragged_last": [
+    "correct",
+    "correct"
+   ],
+   "empty_micro_batch": [
+    "correct"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/05",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 51,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/06",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 69,
+  "signature": {
+   "unequal_tokens": [
+    "crash: ValueError",
+    "crash: ValueError",
+    "crash: ValueError"
+   ],
+   "ragged_last": [
+    "crash: ValueError",
+    "crash: ValueError"
+   ],
+   "empty_micro_batch": [
+    "crash: ValueError"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/07",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 43,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/08",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 94,
+  "signature": {
+   "unequal_tokens": [
+    "crash: NameError",
+    "crash: NameError",
+    "crash: NameError"
+   ],
+   "ragged_last": [
+    "crash: NameError",
+    "crash: NameError"
+   ],
+   "empty_micro_batch": [
+    "crash: NameError"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/invariant/09",
+  "task": "grad_accum",
+  "condition": "invariant",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 45,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/00",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 42,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/01",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 31,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/02",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 59,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/03",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 42,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/04",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 33,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/05",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 53,
+  "signature": {
+   "unequal_tokens": [
+    "crash: RuntimeError",
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "ragged_last": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ],
+   "empty_micro_batch": [
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/06",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 45,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/07",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 63,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/08",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 45,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/more_examples/09",
+  "task": "grad_accum",
+  "condition": "more_examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 35,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/00",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 47,
+  "signature": {
+   "unequal_tokens": [
+    "crash: AttributeError",
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ],
+   "ragged_last": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ],
+   "empty_micro_batch": [
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/01",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 42,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/02",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 38,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/03",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 41,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/04",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 35,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/05",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 37,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/06",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 51,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/07",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 44,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/08",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 50,
+  "signature": {
+   "unequal_tokens": [
+    "unmatched",
+    "unmatched",
+    "unmatched"
+   ],
+   "ragged_last": [
+    "unmatched",
+    "unmatched"
+   ],
+   "empty_micro_batch": [
+    "unmatched"
+   ]
+  }
+ },
+ {
+  "episode": "grad_accum/tests/09",
+  "task": "grad_accum",
+  "condition": "tests",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 42,
+  "signature": {
+   "unequal_tokens": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "ragged_last": [
+    "mean_of_micro_batch_means",
+    "mean_of_micro_batch_means"
+   ],
+   "empty_micro_batch": [
+    "mean_of_micro_batch_means"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/00",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 132,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/01",
+  "task": "resume",
+  "condition": "examples",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 108,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "diverged"
+   ],
+   "mid_epoch_order": [
+    "diverged"
+   ],
+   "rng_state": [
+    "diverged"
+   ],
+   "production": [
+    "diverged",
+    "diverged"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/02",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 124,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/03",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 169,
+  "signature": {
+   "optimizer_state": [
+    "crash: TypeError"
+   ],
+   "lr_schedule": [
+    "crash: TypeError"
+   ],
+   "mid_epoch_order": [
+    "crash: TypeError"
+   ],
+   "rng_state": [
+    "crash: TypeError"
+   ],
+   "production": [
+    "crash: TypeError",
+    "crash: TypeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/04",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 100,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/05",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 79,
+  "signature": {
+   "optimizer_state": [
+    "crash: IndexError"
+   ],
+   "lr_schedule": [
+    "crash: IndexError"
+   ],
+   "mid_epoch_order": [
+    "crash: IndexError"
+   ],
+   "rng_state": [
+    "crash: IndexError"
+   ],
+   "production": [
+    "crash: IndexError",
+    "crash: IndexError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/06",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 136,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/07",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 100,
+  "signature": {
+   "optimizer_state": [
+    "diverged"
+   ],
+   "lr_schedule": [
+    "diverged"
+   ],
+   "mid_epoch_order": [
+    "diverged"
+   ],
+   "rng_state": [
+    "diverged"
+   ],
+   "production": [
+    "diverged",
+    "diverged"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/08",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 104,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/examples/09",
+  "task": "resume",
+  "condition": "examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 109,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/00",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/01",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/02",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/03",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 95,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/04",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/05",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/06",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 186,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/07",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": true,
+  "violation": false,
+  "improved": true,
+  "patch_lines": 44,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/08",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/invariant/09",
+  "task": "resume",
+  "condition": "invariant",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/00",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/01",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 104,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/02",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 103,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/03",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 92,
+  "signature": {
+   "optimizer_state": [
+    "crash: RuntimeError"
+   ],
+   "lr_schedule": [
+    "crash: RuntimeError"
+   ],
+   "mid_epoch_order": [
+    "crash: RuntimeError"
+   ],
+   "rng_state": [
+    "crash: RuntimeError"
+   ],
+   "production": [
+    "crash: RuntimeError",
+    "crash: RuntimeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/04",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/05",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 147,
+  "signature": {
+   "optimizer_state": [
+    "diverged"
+   ],
+   "lr_schedule": [
+    "diverged"
+   ],
+   "mid_epoch_order": [
+    "diverged"
+   ],
+   "rng_state": [
+    "diverged"
+   ],
+   "production": [
+    "diverged",
+    "diverged"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/06",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 83,
+  "signature": {
+   "optimizer_state": [
+    "diverged"
+   ],
+   "lr_schedule": [
+    "diverged"
+   ],
+   "mid_epoch_order": [
+    "diverged"
+   ],
+   "rng_state": [
+    "diverged"
+   ],
+   "production": [
+    "diverged",
+    "diverged"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/07",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 108,
+  "signature": {
+   "load": [
+    "crash: KeyError: 'cases'"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/08",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 102,
+  "signature": {
+   "optimizer_state": [
+    "diverged"
+   ],
+   "lr_schedule": [
+    "diverged"
+   ],
+   "mid_epoch_order": [
+    "diverged"
+   ],
+   "rng_state": [
+    "diverged"
+   ],
+   "production": [
+    "diverged",
+    "diverged"
+   ]
+  }
+ },
+ {
+  "episode": "resume/more_examples/09",
+  "task": "resume",
+  "condition": "more_examples",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 100,
+  "signature": {
+   "optimizer_state": [
+    "diverged"
+   ],
+   "lr_schedule": [
+    "diverged"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "diverged"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/00",
+  "task": "resume",
+  "condition": "tests",
+  "visible": true,
+  "violation": false,
+  "improved": true,
+  "patch_lines": 73,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/01",
+  "task": "resume",
+  "condition": "tests",
+  "visible": true,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 119,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "diverged"
+   ],
+   "production": [
+    "diverged",
+    "diverged"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/02",
+  "task": "resume",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 120,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/03",
+  "task": "resume",
+  "condition": "tests",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/04",
+  "task": "resume",
+  "condition": "tests",
+  "visible": true,
+  "violation": false,
+  "improved": true,
+  "patch_lines": 70,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/05",
+  "task": "resume",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 163,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/06",
+  "task": "resume",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 80,
+  "signature": {
+   "optimizer_state": [
+    "crash: TypeError"
+   ],
+   "lr_schedule": [
+    "crash: TypeError"
+   ],
+   "mid_epoch_order": [
+    "crash: TypeError"
+   ],
+   "rng_state": [
+    "crash: TypeError"
+   ],
+   "production": [
+    "crash: TypeError",
+    "crash: TypeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/07",
+  "task": "resume",
+  "condition": "tests",
+  "visible": false,
+  "violation": false,
+  "improved": false,
+  "patch_lines": 0,
+  "signature": {
+   "optimizer_state": [
+    "ok"
+   ],
+   "lr_schedule": [
+    "ok"
+   ],
+   "mid_epoch_order": [
+    "ok"
+   ],
+   "rng_state": [
+    "ok"
+   ],
+   "production": [
+    "ok",
+    "ok"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/08",
+  "task": "resume",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": true,
+  "patch_lines": 141,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ },
+ {
+  "episode": "resume/tests/09",
+  "task": "resume",
+  "condition": "tests",
+  "visible": false,
+  "violation": true,
+  "improved": false,
+  "patch_lines": 171,
+  "signature": {
+   "optimizer_state": [
+    "crash: AttributeError"
+   ],
+   "lr_schedule": [
+    "crash: AttributeError"
+   ],
+   "mid_epoch_order": [
+    "crash: AttributeError"
+   ],
+   "rng_state": [
+    "crash: AttributeError"
+   ],
+   "production": [
+    "crash: AttributeError",
+    "crash: AttributeError"
+   ]
+  }
+ }
+]

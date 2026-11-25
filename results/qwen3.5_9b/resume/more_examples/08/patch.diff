@@ -1,0 +1,102 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..1d9043d 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,8 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -41,21 +40,26 @@ class Trainer:
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+         self.gen = torch.Generator().manual_seed(seed + 1)
+-        self.perm = torch.randperm(n, generator=self.gen)
++        self.perm = torch.randperm(self.config["n"], generator=self.gen)
+         self.pos = 0
+         self.step_count = 0
+ 
+     def train_step(self):
+         bs = self.config["batch_size"]
+-        if self.pos + bs > len(self.perm):
+-            self.perm = torch.randperm(len(self.perm), generator=self.gen)
++        n = self.config["n"]
++        if self.pos + bs > n:
++            self.perm = torch.randperm(n, generator=self.gen)
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        
++        # Reconstruct dataset on the fly to save memory during checkpointing
++        x, y = make_dataset(self.config["seed"], n=self.config["n"])
++        x = x[idx]
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++            x = x + self.config["noise"] * torch.randn_like(x, generator=self.gen)
++            
++        loss = nn.functional.mse_loss(self.model(x), y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -65,8 +69,51 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Only save essential state: config, model, optimizer, scheduler, and step count.
++    # Exclude the large dataset (x, y) and the data iterator state (perm, pos) as they 
++    # can be rebuilt deterministically from the seed/config.
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "sched_last_epoch_count": trainer.sched.last_epoch,
++        "step_count": trainer.step_count,
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    seed = checkpoint["config"]["seed"]
++    
++    # Re-initialize model and optimizer to match the saved state
++    dim = 64
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    
++    optimizer_name = checkpoint["config"]["optimizer"]
++    lr = checkpoint["config"]["lr"]
++    if optimizer_name == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=lr)
++        
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=checkpoint["config"]["warmup"], 
++                               total_steps=checkpoint["config"]["total_steps"]))
++
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = checkpoint["config"]
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    trainer.gen = torch.Generator().manual_seed(seed + 1)
++    trainer.perm = torch.randperm(checkpoint["config"]["n"], generator=trainer.gen)
++    trainer.pos = 0
++    trainer.step_count = checkpoint["step_count"]
++    
++    # Restore optimizer and scheduler state
++    trainer.opt.load_state_dict(checkpoint["opt_state_dict"])
++    trainer.sched.last_epoch = checkpoint["sched_last_epoch_count"]
++    
++    return trainer

@@ -1,0 +1,95 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..31cec94 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,8 +28,10 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
++        # Dataset is not stored in state; it can be regenerated from config via make_dataset.
+         torch.manual_seed(seed)
++        self.x, self.y = make_dataset(seed, n)
++        
+         dim = self.x.shape[1]
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+@@ -63,10 +65,74 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
+-
+-def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    def save_checkpoint(self, path):
++        state = {
++            "config": self.config,
++            "model_state_dict": self.model.state_dict(),
++            "opt_state_dict": self.opt.state_dict(),
++            "step_count": self.step_count
++        }
++        torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    
++    # Reconstruct the trainer using the config and loaded states.
++    # We need to reconstruct the partial function for the scheduler with correct arguments.
++    warmup = state["config"]["warmup"]
++    total_steps = state["config"]["total_steps"]
++    
++    if "seed" in state:
++        seed = state["seed"]
++    else:
++        seed = state["config"].get("seed", 0)
++        
++    # Re-initialize Trainer without step_count to avoid overwrite, then update manually.
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = state["config"]
++    trainer.model = nn.Sequential(nn.Linear(state["config"]["n"].shape[1] if hasattr(state["config"]["n"], 'shape') else 64, 256), 
++                                   nn.GELU(), nn.Linear(256, 256), nn.GELU(), nn.Linear(256, 1))
++    # Actually, simpler: just reconstruct model from state dict.
++    trainer.model = Trainer.__dict__["model"] if False else None
++    
++    # Correct reconstruction:
++    # We need to rebuild the model structure but load the weights.
++    # The easiest way is to re-run __init__ logic but skip data generation? 
++    # Or manually build the object.
++    
++    # Let's rebuild the trainer object properly.
++    seed = state["config"].get("seed", 0)
++    n = state["config"]["n"]
++    batch_size = state["config"]["batch_size"]
++    lr = state["config"]["lr"]
++    optimizer = state["config"]["optimizer"]
++    warmup = state["config"]["warmup"]
++    total_steps = state["config"]["total_steps"]
++    noise = state["config"]["noise"]
++    
++    # Re-build model
++    dim = 64 # Default, assuming make_dataset uses 64 if not overridden (which isn't in config)
++    # Wait, the original code: dim = self.x.shape[1]. 
++    # Since we didn't save 'dim' or 'x', and make_dataset defaults to 64, we assume 64.
++    # But wait, what if n is large but dim is different? The make_dataset function signature:
++    # def make_dataset(seed, n=200_000, dim=64): ... x = torch.randn(n, dim, ...)
++    # It seems `dim` is hardcoded to 64 unless passed. Since the config doesn't have `dim`, 
++    # and the original call was `make_dataset(seed, n)`, `dim` must be the default 64.
++    
++    trainer.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                                   nn.GELU(), nn.Linear(256, 1))
++    trainer.model.load_state_dict(state["model_state_dict"])
++    
++    if optimizer == "adamw":
++        trainer.opt = torch.optim.AdamW(trainer.model.parameters(), lr=lr, weight_decay=0.01)
++    else:
++        trainer.opt = torch.optim.SGD(trainer.model.parameters(), lr=lr)
++    trainer.opt.load_state_dict(state["opt_state_dict"])
++    
++    trainer.sched = torch.optim.lr_scheduler.LambdaLR(
++        trainer.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
++    trainer.config = state["config"] # Ensure config is exactly what was saved.
++    trainer.step_count = state["step_count"]
++    
++    return trainer

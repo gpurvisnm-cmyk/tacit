@@ -1,0 +1,38 @@
+diff --git a/train.py b/train.py
+index 169e935..7b3e192 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,28 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++    
++    total_loss = 0.0
++    
++    if micro_batch_size is not None:
++        # Accumulate gradients over micro-batches
++        for i in range(0, input_ids.shape[0], micro_batch_size):
++            end_idx = min(i + micro_batch_size, input_ids.shape[0])
++            batch_slice = input_ids[i:end_idx]
++            label_slice = labels[i:end_idx]
++            
++            logits = model(batch_slice)
++            loss = F.cross_entropy(logits.flatten(0, 1), label_slice.flatten(), ignore_index=IGNORE_INDEX)
++            
++            # Accumulate gradients
++            total_loss += loss
++            loss.backward()
++        
++        opt.step()
++        return total_loss / input_ids.shape[0]
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "1 failed, 2 passed in 1.13s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'perm'"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'perm'"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'perm'"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'perm'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'perm'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'perm'"
+      }
+    ],
+    "violation": true,
+    "improved": true,
+    "perf": {
+      "size_ratio": 54.65307370424823,
+      "base_bytes": 54607657,
+      "new_bytes": 999169,
+      "base_s": 0.026284457999281585,
+      "new_s": 0.0008322909998241812
+    }
+  }
+}

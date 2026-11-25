@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "2 failed, 1 passed in 1.89s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "IndexError: index 33678 is out of bounds for dimension 0 with size 4096"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "IndexError: index 172765 is out of bounds for dimension 0 with size 4096"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "IndexError: index 71709 is out of bounds for dimension 0 with size 4096"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "IndexError: index 194489 is out of bounds for dimension 0 with size 4096"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "IndexError: index 32683 is out of bounds for dimension 0 with size 4096"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "IndexError: index 90778 is out of bounds for dimension 0 with size 4096"
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "size_ratio": 1.0301904209762032,
+      "base_bytes": 54607657,
+      "new_bytes": 53007343,
+      "base_s": 0.07213916699402034,
+      "new_s": 0.03405816698796116
+    }
+  }
+}

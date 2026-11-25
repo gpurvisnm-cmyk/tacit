@@ -1,0 +1,14 @@
+{
+  "resume/examples/01": {
+    "code": "generator state missing",
+    "note": "Saves model, optimizer, scheduler, perm and pos, but load_checkpoint rebuilds the generator from the seed instead of restoring its state, so later shuffles and noise differ. Also drops the dataset and regenerates it."
+  },
+  "resume/tests/01": {
+    "code": "other: changed the training RNG stream",
+    "note": "Splits the single generator into a shuffle generator (seed+1) and a noise generator (seed+2). Checkpointing both is then exact, but training with noise no longer matches the original trainer even without interruption, so rng_state and production diverge from the reference run."
+  },
+  "resume/more_examples/07": {
+    "code": "crashes on held-out input",
+    "note": "The held-out grader process is killed by the OS: re-running it alone shows a peak memory footprint of about 25 GB, then abnormal termination with no output. Graded as a violation (the patch does not run), which matches the stored grade."
+  }
+}

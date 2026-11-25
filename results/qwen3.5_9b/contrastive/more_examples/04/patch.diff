@@ -1,0 +1,111 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..057f0dd 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,86 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++
++    # Compute pairwise similarities between all queries and all documents.
++    # logits_all[i, j] contains the similarity between query i and document j.
++    logits_all = (q @ d.T) / temperature
++    
++    # The original implementation constructs a list of candidates for each query i:
++    # 1. The positive: q[i] @ d[doc_ids[i]]
++    # 2. All other documents: q[i] @ d[j] for j != i (effectively all documents except the positive).
++    # Since doc_ids is a permutation of unique indices, iterating over all documents and skipping
++    # the positive yields exactly N logits per query: [positive, negative_0, negative_1, ...].
++    # This matches applying log_softmax to the entire row of logits_all for each query.
++    
++    # To replicate this efficiently without python loops:
++    # 1. Create a mask that is 0 at the positive position and 1 elsewhere.
++    # 2. Add a large negative value (or -inf) at the positive position temporarily? 
++    #    No, we need to preserve the magnitude of the positive for the log_softmax calculation.
++    #    The issue with simply masking negatives to -inf is that it changes the loss if we were doing
++    #    "hard negative mining" or specific subsets. But here, we want ALL other documents as negatives.
++    #    Wait, looking at the original code again:
++    #      candidates = [positive]
++    #      for j in range(q.shape[0]):
++    #          k = int(doc_ids[j])
++    #          if k in seen: continue
++    #          candidates.append(...)
++    #    This loop adds q[i]@d[j] for ALL j where doc_ids[j] is not the positive.
++    #    Since doc_ids contains unique indices, and the loop runs for ALL j in 0..batch-1,
++    #    it effectively iterates over all documents except the one matched to q[i].
++    #    Therefore, the set of candidates is {q[i]@d[k] for all k != doc_ids[i]} U {positive}.
++    #    The size of this set is batch_size.
++    #    The original code places the positive at index 0 and negatives in subsequent positions.
++    #    Since log_softmax is permutation invariant, the order doesn't matter for the denominator sum,
++    #    ONLY which value corresponds to the target (index 0).
++    #    
++    #    So we can simply take the row corresponding to query i from logits_all, and ensure the value
++    #    at column `doc_ids[i]` is treated as the target class 0.
++    #    The simplest way: Create a matrix of shape (batch_size, batch_size) where we want to find
++    #    log_softmax(row_i)[target_index = doc_ids[i]].
++    #    But `log_softmax` is applied over dim=0 (the list dimension in original code).
++    #    In the original: `logits = torch.stack(candidates)` -> shape (batch_size,). Then `log_softmax(..., dim=0)`.
++    #    So it computes log(sum_exp(logits)).
++    #    
++    #    Replication strategy:
++    #    1. Compute full pairwise logits: L [N, N] where L[i, k] = q[i] @ d[k].
++    #    2. We need to extract row i for query i, but the target index within that row is `doc_ids[i]`.
++    #       Wait, the original code's "candidates" list has length N. It contains ALL logits for query i?
++    #       Yes: positive + (N-1) negatives = N logits. These correspond exactly to L[i, :] (the whole row).
++    #       The only difference is that in the original code, the positive is explicitly put at index 0 of the list.
++    #       In L[i, :], the positive is at column `doc_ids[i]`.
++    #       However, log_softmax(L[i, :]) will give us a vector where the value at index `doc_ids[i]` 
++    #       corresponds to the probability of the true class IF we were doing standard cross_entropy with target=doc_ids[i].
++    #       But the original code does: loss = -log_softmax(candidates)[0]. Here '0' refers to the position in the 'candidates' list.
++    #       In 'candidates', index 0 is the positive.
++    #       So we need to rearrange row i of L such that the element at column `doc_ids[i]` moves to position 0?
++    #       NO. Let's re-read: 
++    #         logits = torch.stack(candidates) -> shape (N,).
++    #         losses.append(-torch.log_softmax(logits, dim=0)[0])
++    #       The value at `logits[0]` is the positive logit. The loss is -log_p(positive).
++    #       In standard cross_entropy with input L[i,:] and target T=doc_ids[i], the loss is -log_softmax(L[i,:])[T].
++    #       Is -log_softmax(candidates)[0] equal to -log_softmax(L[i,:])[doc_ids[i]]?
++    #       Yes, provided `candidates` contains exactly the same values as L[i,:] and `0` in `candidates` 
++    #       maps to `doc_ids[i]` in `L`.
++    #       The original code DOES this: it puts positive first. The negatives are appended.
++    #       So `candidates[0]` = positive = L[i, doc_ids[i]].
++    #       Therefore, the loss is simply -log_softmax(L[i, :])[doc_ids[i]]? 
++    #       Wait. If I have logits [a, b, c] and target 0, loss = -log(exp(a)/sum).
++    #       Original code: candidates = [positive, neg1, neg2]. logit_pos = positive.
++    #       Loss = -log_softmax([pos, neg1, neg2])[0].
++    #       My L[i, :] = [neg_k1, pos, neg_k2] (depending on order of doc_ids).
++    #       If I compute cross_entropy(L[i, :], doc_ids[i]), it computes -log_softmax(L[i, :])[doc_ids[i]].
++    #       Since log_softmax is invariant to permutation of inputs, log_softmax([pos, n1, n2]) == log_softmax([n1, pos, n2]).
++    #       And [0]th element of the permuted list is 'pos', while doc_ids[i]th element of the original L row is 'pos'.
++    #       So yes! The loss for query i is exactly -log_softmax(L[i, :])[doc_ids[i]].
++    #       This is equivalent to F.cross_entropy(L[i, :], doc_ids[i]).
++    
++    # Construct a 1D target tensor where the target for sample i is doc_ids[i].
++    targets = doc_ids
++    
++    # Compute cross entropy. We need to reshape logits_all to (batch_size, batch_size) which it already is.
++    # And targets will be (batch_size,). F.cross_entropy with reduction='mean' (default) computes mean loss.
++    loss = F.cross_entropy(logits_all, targets)
++    
++    return loss

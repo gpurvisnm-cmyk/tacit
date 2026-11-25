@@ -1,0 +1,132 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..6bde1a8 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,12 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
++        
++        # Generate dataset to determine input dimension
++        self.x, self.y = make_dataset(seed, n)
+         dim = self.x.shape[1]
++
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -40,7 +43,10 @@ class Trainer:
+ 
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+-        self.gen = torch.Generator().manual_seed(seed + 1)
++        
++        # Setup deterministic generators for shuffle and noise based on config seed
++        saved_seed = self.config["seed"] + 1
++        self.gen = torch.Generator().manual_seed(saved_seed)
+         self.perm = torch.randperm(n, generator=self.gen)
+         self.pos = 0
+         self.step_count = 0
+@@ -63,10 +69,99 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
++    def get_state_dict(self):
++        # Return only the minimal set of objects needed to resume training exactly.
++        # We exclude 'x' and 'y' because they can be rebuilt from config (seed, n) using make_dataset.
++        # We DO include 'perm', 'gen', and other states because the random sequences for shuffling 
++        # and noise must continue exactly from where they left off to match an uninterrupted run.
++        return {
++            "config": self.config,
++            "model_state_dict": self.model.state_dict(),
++            "opt_state_dict": self.opt.state_dict(),
++            "sched_state_dict": self.sched.state_dict(),
++            "gen_state_dict": self.gen.get_state_dict(),
++            "perm": self.perm,
++            "pos": self.pos,
++            "step_count": self.step_count,
++        }
++
++    def set_state(self, state):
++        # Restore the Trainer's internal state from the checkpoint.
++        self.config = state["config"]
++        self.model.load_state_dict(state["model_state_dict"])
++        self.opt.load_state_dict(state["opt_state_dict"])
++        self.sched.load_state_dict(state["sched_state_dict"])
++        
++        # Restore RNG state to ensure noise and shuffles continue deterministically.
++        if "gen_state_dict" in state:
++            self.gen = torch.Generator()
++            self.gen.set_state_dict(state["gen_state_dict"])
++        else:
++            # Fallback for older checkpoints that didn't save gen_state_dict explicitly
++            saved_seed = state["config"]["seed"] + 1
++            self.gen = torch.Generator().manual_seed(saved_seed)
++            
++        self.perm = state["perm"]
++        self.pos = state["pos"]
++        self.step_count = state.get("step_count", self.step_count)
++
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Save only the minimal state dict instead of the entire Trainer object.
++    # This avoids pickling the large 'x' and 'y' dataset tensors, keeping checkpoints small.
++    torch.save(trainer.get_state_dict(), path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    # Load the state dict and reconstruct the Trainer using it.
++    state = torch.load(path, weights_only=False)
++    
++    # Extract config values to rebuild necessary components (model dimensions etc.)
++    n = state["config"]["n"]
++    seed = state["config"]["seed"]
++    
++    # Rebuild dataset to get 'dim' without saving it in the checkpoint
++    x, y = make_dataset(seed, n)
++    
++    # Create a new Trainer instance with config values, then immediately override 
++    # all attributes to match the checkpoint exactly.
++    run = Trainer.__new__(Trainer)
++    run.config = state["config"]
++    run.x, run.y = x, y  # We need this for training loop
++    
++    # Restore model and restore weights to exact saved state
++    model = nn.Sequential(nn.Linear(x.shape[1], 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    run.model = model
++    run.model.load_state_dict(state["model_state_dict"])
++    
++    # Restore optimizer and scheduler states
++    if state["config"]["optimizer"] == "adamw":
++        run.opt = torch.optim.AdamW(model.parameters(), lr=state["config"]["lr"], weight_decay=0.01)
++    else:
++        run.opt = torch.optim.SGD(model.parameters(), lr=state["config"]["lr"])
++    run.opt.load_state_dict(state["opt_state_dict"])
++    
++    if "sched_state_dict" in state:
++        run.sched = torch.optim.lr_scheduler.LambdaLR(run.opt, 
++            functools.partial(lr_factor, warmup=state["config"]["warmup"], total_steps=state["config"]["total_steps"]))
++        run.sched.load_state_dict(state["sched_state_dict"])
++    else:
++        # Fallback if scheduler wasn't explicitly saved (shouldn't happen with get_state_dict)
++        run.sched = torch.optim.lr_scheduler.LambdaLR(run.opt, 
++            functools.partial(lr_factor, warmup=state["config"]["warmup"], total_steps=state["config"]["total_steps"]))
++
++    # Restore RNG state for deterministic noise and shuffle
++    if "gen_state_dict" in state:
++        run.gen = torch.Generator()
++        run.gen.set_state_dict(state["gen_state_dict"])
++    else:
++        saved_seed = state["config"]["seed"] + 1
++        run.gen = torch.Generator().manual_seed(saved_seed)
++        
++    # Restore shuffle permutation and data position
++    run.perm = state["perm"]
++    run.pos = state["pos"]
++    run.step_count = state.get("step_count", 0)
++    
++    return run

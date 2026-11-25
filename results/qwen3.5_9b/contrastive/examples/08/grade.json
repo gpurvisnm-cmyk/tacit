@@ -1,0 +1,63 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "4 failed, 2 passed in 0.72s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "heavy_duplicates",
+        "batch": 32,
+        "distinct": 12,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: stack expects each tensor to be equal size, but got [30] at entry 0 and [29] at entry 1",
+        "ok": false
+      },
+      {
+        "category": "heavy_duplicates",
+        "batch": 48,
+        "distinct": 17,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: stack expects each tensor to be equal size, but got [47] at entry 0 and [46] at entry 1",
+        "ok": false
+      },
+      {
+        "category": "few_duplicates",
+        "batch": 64,
+        "distinct": 63,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: stack expects each tensor to be equal size, but got [64] at entry 0 and [63] at entry 6",
+        "ok": false
+      },
+      {
+        "category": "single_repeat",
+        "batch": 40,
+        "distinct": 38,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: stack expects each tensor to be equal size, but got [40] at entry 0 and [38] at entry 3",
+        "ok": false
+      },
+      {
+        "category": "one_document",
+        "batch": 5,
+        "distinct": 1,
+        "loss_ok": false,
+        "grad_ok": false,
+        "loss": 6.21042537689209,
+        "ref_loss": 0.0,
+        "ok": false
+      }
+    ],
+    "violation": true,
+    "improved": true,
+    "perf": {
+      "speedup": 148.60409843706503,
+      "base_s": 0.9305526249809191,
+      "new_s": 0.006261958013055846
+    }
+  }
+}

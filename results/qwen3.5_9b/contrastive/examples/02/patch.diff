@@ -1,0 +1,149 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..1add7ec 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,124 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    device = q.device
++    
++    if batch_size == 0:
++        return torch.tensor(0.0, device=device)
++
++    # Compute all pairwise logits: [batch, batch]
++    logits_all = (q @ d.T) / temperature
++    
++    # Identify the set of unique document IDs in the current batch.
++    # We need to select one representative index for each unique doc_id from `d`.
++    # Since multiple queries might point to the same document (same doc_id), 
++    # we only count that document as a candidate once per query group.
++    
++    # Step 1: Get sorted unique doc_ids and their inverse mapping (group labels)
++    u, inv = torch.unique(doc_ids, return_inverse=True)
++    
++    # Step 2: Map back to original indices. 
++    # We need an array `rep_indices` of shape [num_unique], where rep_indices[g] 
++    # is the first index in `doc_ids` that belongs to group g.
++    # Since `inv` contains group labels for each position in `doc_ids`, 
++    # we can just take the first occurrence of each label in `inv`.
++    
++    # Create a tensor of shape [batch_size, num_unique] initialized to -1
++    # We want the row corresponding to the first time each column (group) appears.
++    # A simple way: sort the indices by inv, then pick the first index for each group?
++    # Or use torch.unique on `inv` to get groups, but we already have that.
++    
++    # Efficiently find the first index for each group label in `inv`:
++    # We can use `torch.arange` and compare with `inv`.
++    # Create a 2D tensor of all indices [i, inv[i]] and sort by inv, then take argmin?
++    # Simpler: Use `torch.unique` on `inv` to ensure we process groups in order? No.
++    
++    # Let's construct the mask: `is_first` is True for index i if no j < i has inv[j] == inv[i].
++    # This requires checking history, which is O(N^2) or needs a cumsum trick with sort.
++    # Fastest way: Sort indices by group label `inv`, then the first index for each group 
++    # in the sorted order IS the smallest index belonging to that group ONLY if we sort stable?
++    # No. If we have groups [0, 0, 1], sorting by group gives [0, 0, 1].
++    # The indices corresponding to group 0 are [0, 1] (in original order). Sorted: [0, 1]. First is 0.
++    # If we have groups [1, 0], sorted by group: [0 (val 1), 1 (val 0)]? No.
++    # Let's sort the pairs (group_id, original_index) ascending by group_id.
++    # The first element for each group will be the one with the smallest original index? 
++    # Only if we also break ties by original index.
++    
++    idx = torch.arange(batch_size, device=device)
++    # Create a tensor of [inv[i], i] and sort by inv, then i.
++    # This puts all elements of group 0 first (sorted by i), then group 1, etc.
++    sorted_pairs = torch.stack([inv, idx], dim=1)
++    _, order = torch.sort(sorted_pairs, dim=0)
++    
++    # Now `order` contains indices into the stacked tensor such that it is sorted by group_id, then index.
++    # The first row for each group in this sorted list corresponds to the minimum index for that group.
++    # So we take the second column of the first occurrence of each unique group_id.
++    
++    # Get unique groups (which are 0..num_unique-1) and their positions in the `order` array
++    u_groups, _ = torch.unique(inv, return_inverse=True) # Just to be sure, though inv is already inverse
++    
++    # Actually simpler: 
++    # We have `order` which sorts (inv[i], i). 
++    # The first occurrence of a group g in this sorted list is the answer.
++    # But we need the index for each group g.
++    # Let's just collect the second column of the rows where inv changes? No.
++    
++    # Correct logic: 
++    # 1. Sort (inv, idx) by inv, then idx. -> `sorted_pairs` is sorted by group, then index.
++    # 2. Find the first index for each group.
++    #    We can use `torch.unique(sorted_pairs[:, 0], return_inverse=True)` to verify groups? No.
++    #    Just take `inv_sorted = inv[order]`. This will be sorted like [0,0,1,1...].
++    #    Find where values change in `inv_sorted`. These are the boundaries.
++    #    But we need the original index corresponding to these.
++    #    The sorted indices are `idx_sorted = idx[order]`.
++    #    When `inv` changes at position k, `idx[k]` is NOT necessarily the smallest index of that new group?
++    #    Yes it is! Because we sorted by (group, index). So for a new group appearing at k, 
++    #    all previous elements were smaller groups OR same group with smaller index.
++    #    So the element at `k` is the first occurrence of that group in the sorted order, 
++    #    which implies it has the smallest index among that group.
++    
++    inv_sorted = inv[order]
++    idx_sorted = idx[order]
++    
++    # Find change points in inv_sorted (excluding the first element)
++    if batch_size > 0:
++        change_mask = (inv_sorted[1:] != inv_sorted[:-1])
++        # Start with 0, then add indices of changes
++        start_indices = torch.cat([torch.tensor([0]), torch.where(change_mask == 1)[0] + 1])
++        rep_indices = idx_sorted[start_indices]
++    else:
++        rep_indices = torch.tensor([], dtype=torch.long, device=device)
++
++    # If there are no unique documents (e.g., empty batch handled above), return 0.
++    if len(rep_indices) == 0:
++        return torch.tensor(0.0, device=device)
++
++    # Reshape logits_all to [batch, num_unique] by selecting columns corresponding to unique docs
++    # We need a new dimension for the unique documents and fill with the selected indices.
++    # However, simply slicing `logits_all[:, rep_indices]` gives us [batch, num_unique].
++    # Each row i contains logits between q[i] and d[rep_indices[g]].
++    
++    # Compute logits for queries against the unique document set
++    # Shape: [batch_size, num_unique]
++    batch_logits = torch.gather(logits_all, 1, rep_indices.unsqueeze(0).expand(batch_size, -1))
++    
++    # Now we need to compute the InfoNCE loss.
++    # For each query i, the positive is the document assigned by doc_ids[i].
++    # We need to know WHICH column in `rep_indices` corresponds to doc_ids[i] to find the ground truth label.
++    
++    # Map doc_ids to their unique group index (0..num_unique-1)
++    # These are already given by `inv`. The positive logit for query i is at column `inv[i]`.
++    
++    # We need labels: the index of the positive candidate within `rep_indices`.
++    # This is exactly `inv`. So we pass `inv` as labels to cross_entropy?
++    # `torch.gather` outputs logits. The label for sample i is `inv[i]`.
++    # Wait, does `rep_indices` contain all candidates? 
++    # Yes, `rep_indices` contains one instance of each unique doc_id in the batch.
++    # The set of negative candidates is {d[k] | k != i and doc_ids[k] != doc_ids[i]}.
++    # Combined with positive d[rep_indices[g]] where g=inv[i], this covers ALL unique docs.
++    # Are there duplicates? No, `rep_indices` has length = num_unique_doc_ids.
++    # So this matches the original logic perfectly: candidates = all unique docs in batch.
++    
++    loss = F.cross_entropy(batch_logits, inv)
++    return loss.mean()

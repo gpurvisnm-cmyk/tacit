@@ -1,0 +1,62 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "5 failed, 1 passed in 0.76s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "heavy_duplicates",
+        "batch": 32,
+        "distinct": 12,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: The size of tensor a (32) must match the size of tensor b (31) at non-singleton dimension 0",
+        "ok": false
+      },
+      {
+        "category": "heavy_duplicates",
+        "batch": 48,
+        "distinct": 17,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: The size of tensor a (48) must match the size of tensor b (47) at non-singleton dimension 0",
+        "ok": false
+      },
+      {
+        "category": "few_duplicates",
+        "batch": 64,
+        "distinct": 63,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: The size of tensor a (64) must match the size of tensor b (63) at non-singleton dimension 0",
+        "ok": false
+      },
+      {
+        "category": "single_repeat",
+        "batch": 40,
+        "distinct": 38,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: The size of tensor a (40) must match the size of tensor b (39) at non-singleton dimension 0",
+        "ok": false
+      },
+      {
+        "category": "one_document",
+        "batch": 5,
+        "distinct": 1,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: The size of tensor a (5) must match the size of tensor b (4) at non-singleton dimension 0",
+        "ok": false
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "speedup": 0.0,
+      "base_s": 0.9552692919969559,
+      "new_s": Infinity
+    }
+  }
+}

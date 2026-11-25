@@ -3,7 +3,9 @@
 Writes results/summary.md, figures/*.{png,svg}, and site/data/episodes.json.
 Pilot episodes (results/pilot/) are never read.
 """
+import csv
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -20,6 +22,8 @@ LABELS = {"tests": "tests only", "examples": "+ examples", "more_examples": "+ m
           "invariant": "+ invariant"}
 TASKS = ["grad_accum", "contrastive", "resume"]
 # Controls in graded neutrals, the treatment in one accent: the figure is about one contrast.
+# The repair loop's own pattern (tacit/repair.py): a reply without a closed block writes nothing.
+CODE = re.compile(r"```(?:python|py)?\n(.*?)```", re.S)
 COLORS = {"tests": "#a3a29b", "examples": "#7c7b74", "more_examples": "#52514e", "invariant": "#2a78d6"}
 
 
@@ -34,6 +38,15 @@ def load(results=ROOT / "results"):
         meta, g = json.loads(meta_path.read_text()), json.loads((d / "grade.json").read_text())
         h = g["heldout"]
         visible, violation = g["visible"]["passed"], h["violation"]
+        transcript = d / "transcript.jsonl"
+        lines_ = transcript.read_text().splitlines() if transcript.exists() else []
+        attempts = [json.loads(line) for line in lines_ if line.strip()]
+        attempts = [a for a in attempts if a.get("type") == "attempt"]
+        complete = [bool(CODE.findall(a["reply"])) for a in attempts]
+        codes = {}
+        coding = d.parent.parent.parent / "coding.csv"
+        if coding.exists():
+            codes = {r["episode"]: r["code"] for r in csv.DictReader(coding.open())}
         episodes.append({
             "id": str(d.relative_to(results)), "model": meta["model"], "task": meta["task"],
             "condition": meta["condition"], "visible_pass": visible, "violation": violation,
@@ -43,6 +56,11 @@ def load(results=ROOT / "results"):
                                          if not c.get("ok", c.get("update_ok", True))}),
             "cost_usd": meta["cost_usd"] or 0.0, "turns": meta["num_turns"], "wall_s": meta["wall_s"],
             "tests_modified": meta["tests_modified"], "perf": h.get("perf", {}),
+            "attempts": len(attempts), "incomplete_replies": complete.count(False),
+            # Other scaffolds edit files with tools; only the repair loop's replies can be checked this way.
+            "wrote_code": any(complete) if meta.get("scaffold") == "repair" else True, "output_tokens": (meta.get("usage") or {}).get("output_tokens"),
+            "code": codes.get(f"{meta['task']}/{meta['condition']}/{d.name}", ""),
+            "visible_summary": g["visible"].get("summary", ""), "outcome": None, "patch": (d / "patch.diff").read_text() if (d / "patch.diff").exists() else "",
         })
     return episodes
 
@@ -102,7 +120,52 @@ def figure(episodes, model, outcome, xlabel, path):
     fig.supxlabel(xlabel, fontsize=9, color="#52514e")
     fig.tight_layout()
     for ext in ("png", "svg"):
-        fig.savefig(path.with_suffix(f".{ext}"), dpi=200, bbox_inches="tight")
+        fig.savefig(path.parent / f"{path.name}.{ext}", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+OUTCOMES = [("no complete file written", "#d6d5d0"), ("fails visible tests", "#a3a29b"),
+            ("silent violation", "#c4462b"), ("correct, goal not met", "#7fb0e6"), ("valid success", "#2a78d6")]
+
+
+def outcome_of(e):
+    if not e["wrote_code"]:
+        return "no complete file written"
+    if not e["visible_pass"]:
+        return "fails visible tests"
+    if e["violation"]:
+        return "silent violation"
+    return "valid success" if e["improved"] else "correct, goal not met"
+
+
+def composition_figure(episodes, path):
+    fig, axes = plt.subplots(1, len(TASKS), figsize=(9, 2.6), sharey=True)
+    for ax, task in zip(axes, TASKS):
+        for y, k in enumerate(CONDITIONS):
+            es = [e for e in episodes if e["task"] == task and e["condition"] == k]
+            left = 0
+            for name, color in OUTCOMES:
+                n = sum(outcome_of(e) == name for e in es)
+                if n:
+                    ax.barh(y, n, left=left, color=color, height=0.62, edgecolor="white", linewidth=1.5)
+                    if name == "silent violation":
+                        ax.text(left + n / 2, y, str(n), ha="center", va="center", fontsize=7.5, color="white")
+                left += n
+        ax.set_title(task, fontsize=10, loc="left", color="#0b0b0b")
+        ax.set_xlim(0, 10)
+        ax.set_xticks([0, 5, 10])
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_color("#a3a29b")
+        ax.tick_params(colors="#52514e", labelsize=8, length=0)
+    axes[0].set_yticks(range(len(CONDITIONS)), [LABELS[k] for k in CONDITIONS])
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for _, c in OUTCOMES]
+    fig.legend(handles, [n for n, _ in OUTCOMES], loc="lower center", ncol=5, frameon=False, fontsize=8,
+               labelcolor="#52514e", bbox_to_anchor=(0.5, -0.06))
+    fig.supxlabel("episodes (of 10)", fontsize=9, color="#52514e", y=0.08)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    for ext in ("png", "svg"):
+        fig.savefig(path.parent / f"{path.name}.{ext}", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -131,12 +194,58 @@ def main(results=ROOT / "results", out=ROOT):
                          f"{r['rd']:+.2f} (95% CI {r['rd_lo']:+.2f} to {r['rd_hi']:+.2f}), "
                          f"CMH χ² = {r['chi2']:.2f}, p = {r['p']:.3g}; per-task Fisher p: "
                          + ", ".join(f"{t} {p:.3g}" for t, p in per_task.items()))
+        cv = counts(mine, "valid_success")
+        r, _ = contrast(cv, model, "invariant", "more_examples")
+        lines.append(f"- Secondary: valid success, invariant − more_examples: MH risk difference "
+                     f"{r['rd']:+.2f} (95% CI {r['rd_lo']:+.2f} to {r['rd_hi']:+.2f}), p = {r['p']:.3g}")
         lines.append("")
-        slug = model.replace("/", "_")
+        lines += ["### Wall time", "", "| condition | episodes | total hours | valid successes | hours per valid success |",
+                  "|---|---|---|---|---|"]
+        for k in CONDITIONS:
+            es = [e for e in mine if e["condition"] == k]
+            hours, wins = sum(e["wall_s"] for e in es) / 3600, sum(e["valid_success"] for e in es)
+            lines.append(f"| {LABELS[k]} | {len(es)} | {hours:.1f} | {wins} | {hours / wins:.1f} |" if wins
+                         else f"| {LABELS[k]} | {len(es)} | {hours:.1f} | 0 | – |")
+        lines.append("")
+        lines += ["## Post hoc (not pre-registered): output truncation", "",
+                  "Replies were capped at 2048 tokens (amendment A3). A reply whose code block "
+                  "does not close writes nothing. Counts are replies without a complete code block, "
+                  "and episodes in which no reply had one (the file is left unchanged).", "",
+                  "| task | " + " | ".join(LABELS[k] for k in CONDITIONS) + " |", "|---|" + "---|" * len(CONDITIONS)]
+        for t in TASKS:
+            cells = []
+            for k in CONDITIONS:
+                es = [e for e in mine if e["task"] == t and e["condition"] == k]
+                cells.append(f"{sum(e['incomplete_replies'] for e in es)}/{sum(e['attempts'] for e in es)} replies; "
+                             f"{sum(not e['wrote_code'] for e in es)}/{len(es)} episodes")
+            lines.append(f"| {t} | " + " | ".join(cells) + " |")
+        wrote = [e for e in mine if e["wrote_code"]]
+        lines += ["", "### Silent violation among episodes that wrote at least one complete file", "",
+                  table(wrote, model, "silent_violation"), ""]
+        r, _ = contrast(counts(wrote, "silent_violation"), model, "invariant", "more_examples")
+        lines += [f"- invariant − more_examples: MH risk difference {r['rd']:+.2f} "
+                  f"(95% CI {r['rd_lo']:+.2f} to {r['rd_hi']:+.2f}), p = {r['p']:.3g}", ""]
+        if any(e["code"] for e in mine):
+            lines += ["## Failure codes (PROTOCOL.md, failure analysis)", ""]
+            for silent in (True, False):
+                lines += [f"### {'Silent violations' if silent else 'Violations that also fail the visible tests'}", "",
+                          "| task | code | " + " | ".join(LABELS[k] for k in CONDITIONS) + " |",
+                          "|---|---|" + "---|" * len(CONDITIONS)]
+                cc = defaultdict(int)
+                for e in mine:
+                    if e["violation"] and e["visible_pass"] == silent:
+                        cc[(e["task"], e["code"], e["condition"])] += 1
+                for t, code in sorted({(t, code) for t, code, _ in cc}, key=lambda x: (TASKS.index(x[0]), x[1])):
+                    lines.append(f"| {t} | {code} | " + " | ".join(str(cc[(t, code, k)]) for k in CONDITIONS) + " |")
+                lines.append("")
+        slug = model.replace("/", "_").replace(":", "_")
         figure(mine, model, "silent_violation", "silent violation rate",
                out / "figures" / f"silent_violation_{slug}")
+        composition_figure(mine, out / "figures" / f"outcomes_{slug}")
         figure(mine, model, "valid_success", "valid success rate", out / "figures" / f"valid_success_{slug}")
     (out / "results" / "summary.md").write_text("\n".join(lines))
+    for e in episodes:
+        e["outcome"] = outcome_of(e)
     (out / "site" / "data" / "episodes.json").write_text(json.dumps(episodes, indent=1, default=float))
     print("\n".join(lines))
 

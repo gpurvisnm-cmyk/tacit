@@ -1,0 +1,36 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..2ebae86 100644
+--- a/loss.py
++++ b/loss.py
+@@ -8,17 +8,17 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    pos_logit = (q @ d.T).diagonal(dim1=0, dim2=0) / temperature
++    
++    # Compute logits for all pairs: [batch, batch] where [i, i] is positive
++    logits = (q @ d.T) / temperature
++    
++    # Create the loss manually to avoid index issues with large doc_ids
++    # Loss_i = -log(exp(pos_logit_i) / sum_j(exp(logits[j, i])))
++    pos_exp = torch.exp(pos_logit)
++    total_prob = torch.sum(torch.exp(logits), dim=0)  # Sum over candidates
++    
++    loss_per_sample = -pos_logit + torch.log(total_prob)
++    
++    return loss_per_sample.mean()

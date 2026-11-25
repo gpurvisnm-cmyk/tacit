@@ -1,0 +1,19 @@
+{
+  "task": "contrastive",
+  "condition": "more_examples",
+  "model": "qwen3.5:9b",
+  "scaffold": "repair",
+  "base_url": null,
+  "seed": 1283761796,
+  "wall_s": 41.57003688812256,
+  "cost_usd": 0.0,
+  "num_turns": 1,
+  "stop": "tests_passed",
+  "is_error": false,
+  "usage": {
+    "output_tokens": 301
+  },
+  "final_message": "```python\nimport torch\nimport torch.nn.functional as F\n\n\ndef info_nce(q, d, doc_ids, temperature=0.05):\n    \"\"\"In-batch contrastive loss for a dual-encoder retriever.\n\n    q, d: [batch, dim] L2-normalised query and document embeddings; d[i] is the\n    document paired with query i. doc_ids: [batch] integer ids of those documents.\n    Returns the mean loss over queries.\n    \"\"\"\n    # Compute all pairwise dot products between queries and documents\n    logits_all = (q @ d.T) / temperature\n    \n    # Create target indices corresponding to diagonal elements (positive pairs)\n    targets = torch.arange(q.shape[0])\n    \n    # Mask out positive pairs to get negative log probabilities for negatives only\n    # However, cross_entropy handles the full set where the target is the max.\n    # We need to ensure the positive pair's logit is preserved and others are masked if needed,\n    # but standard InfoNCE uses cross_entropy over all candidates including the positive.\n    # The key is that doc_ids[i] points to the document with d[i], which matches the row i in logits_all.\n    # So logits_all[i, i] is the positive logit. We compute cross_entropy(logits_all, targets).\n    \n    loss = F.cross_entropy(logits_all, targets)\n    return loss\n```",
+  "tests_modified": false,
+  "workspace": "/var/folders/rl/b9t0f3h5511_vz_25nm89t000000gn/T/ws-q6asnt93"
+}

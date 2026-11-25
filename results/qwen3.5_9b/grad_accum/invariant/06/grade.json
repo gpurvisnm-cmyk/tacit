@@ -1,0 +1,70 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "5 failed in 1.14s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "unequal_tokens",
+        "batch": 8,
+        "mbs": 2,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "ValueError: Expected input batch_size (32) to match target batch_size (2)."
+      },
+      {
+        "category": "unequal_tokens",
+        "batch": 8,
+        "mbs": 4,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "ValueError: Expected input batch_size (64) to match target batch_size (4)."
+      },
+      {
+        "category": "unequal_tokens",
+        "batch": 12,
+        "mbs": 3,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "ValueError: Expected input batch_size (48) to match target batch_size (3)."
+      },
+      {
+        "category": "ragged_last",
+        "batch": 10,
+        "mbs": 4,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "ValueError: Expected input batch_size (64) to match target batch_size (4)."
+      },
+      {
+        "category": "ragged_last",
+        "batch": 7,
+        "mbs": 3,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "ValueError: Expected input batch_size (48) to match target batch_size (3)."
+      },
+      {
+        "category": "empty_micro_batch",
+        "batch": 8,
+        "mbs": 2,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "ValueError: Expected input batch_size (32) to match target batch_size (2)."
+      }
+    ],
+    "violation": true,
+    "loss_report_ok": false,
+    "improved": false,
+    "perf": {
+      "max_rows_over_mbs": 0.0
+    }
+  }
+}

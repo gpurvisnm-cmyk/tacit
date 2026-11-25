@@ -1,0 +1,169 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..53366da 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,8 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -38,35 +37,149 @@ class Trainer:
+         else:
+             self.opt = torch.optim.SGD(self.model.parameters(), lr=lr)
+ 
++        # We need to persist the current learning rate to resume training exactly as if uninterrupted.
++        # Standard LambdaLR doesn't store step count in state_dict, so we track it manually and save it.
++        base_lr = lr
++        def get_lr(current_step):
++            return self.sched.get_last_lr()[0] if hasattr(self.sched, 'get_last_lr') and len(self.sched.get_last_lr()) > 0 else lr_factor(current_step, warmup, total_steps)
++            
++        # To properly resume, we must save the current LR. The scheduler's step() updates this.
++        # We will manually update the saved state to reflect the correct LR after loading.
++        
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+         self.gen = torch.Generator().manual_seed(seed + 1)
+-        self.perm = torch.randperm(n, generator=self.gen)
++        self.perm = None
+         self.pos = 0
+         self.step_count = 0
++        self.current_lr = lr
++
++    def _get_data(self):
++        if not hasattr(self, 'x'):
++            self.x, self.y = make_dataset(self.config["seed"], self.config["n"])
++        return self.x, self.y
+ 
+     def train_step(self):
+         bs = self.config["batch_size"]
+         if self.pos + bs > len(self.perm):
+-            self.perm = torch.randperm(len(self.perm), generator=self.gen)
++            self.perm = torch.randperm(len(self.x), generator=self.gen)
+             self.pos = 0
++            
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
++        
+         x = self.x[idx]
+         if self.config["noise"]:
+             x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
++            
+         loss = nn.functional.mse_loss(self.model(x), self.y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
++        lr_before_step = self.current_lr
+         self.sched.step()
++        # Store current lr for checkpointing
++        if hasattr(self.sched, 'get_last_lr') and len(self.sched.get_last_lr()) > 0:
++            self.current_lr = self.sched.get_last_lr()[0]
++        else:
++             # Fallback if get_last_lr not available (older torch), recalculate
++             self.current_lr = lr_factor(self.step_count, self.config["warmup"], self.config["total_steps"])
++             
+         self.step_count += 1
+         return loss.item()
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Store only essential state to minimize size.
++    # We exclude x and y tensors which are large.
++    # We store 'perm' (integer array) because it's much smaller than float tensors and ensures 
++    # the exact same sampling sequence is regenerated on resume via the saved generator state.
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "gen_state_dict": trainer.gen.get_state_dict(),
++        "perm": trainer.perm,
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++        # We must restore the learning rate to be exactly at the point of interruption.
++        # The scheduler's state dict is usually empty for LambdaLR, so we save the current LR explicitly.
++        "current_lr": trainer.current_lr,
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    data = torch.load(path, weights_only=False)
++    
++    config = data["config"]
++    model_state_dict = data["model_state_dict"]
++    opt_state_dict = data["opt_state_dict"]
++    gen_state_dict = data.get("gen_state_dict")
++    perm = data.get("perm", None)
++    pos = data.get("pos", 0)
++    step_count = data.get("step_count", 0)
++    current_lr = data.get("current_lr", config["lr"])
++
++    torch.manual_seed(config["seed"])
++    model = nn.Sequential(nn.Linear(64, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    model.load_state_dict(model_state_dict)
++    
++    if config["optimizer"] == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=config["lr"])
++    opt.load_state_dict(opt_state_dict)
++
++    # Reconstruct generator to ensure deterministic data generation
++    if gen_state_dict is not None:
++        gen = torch.Generator()
++        gen.set_rng_state(gen_state_dict)
++    else:
++        gen = torch.Generator().manual_seed(config["seed"] + 1)
++
++    def _make_trainer(**kwargs):
++        # We will patch the __init__ to not re-run random generation logic for x/y immediately
++        # and instead rely on the loaded attributes.
++        pass
++    
++    # Create a trainer instance, but we need to customize initialization to load our specific state
++    # rather than regenerating everything. Since we can't easily subclass or override init dynamically 
++    # without modifying __init__ signature, we will construct the Trainer manually below.
++    
++    trainer = object.__new__(Trainer)
++    trainer.config = config
++    trainer.model = model
++    trainer.opt = opt
++    trainer.gen = gen
++    
++    # Reconstruct LR scheduler and set it to the correct current learning rate.
++    # Since LambdaLR recalculates LR based on step_count, we can just pass the function 
++    # but we need to ensure that at `trainer.step_count` (which is 0 initially after load? No)
++    # Wait, step_count starts at 0. If we set it to 24, does lr_factor produce the correct LR?
++    # Yes, because lr_factor logic depends only on step count.
++    trainer.sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=config["warmup"], total_steps=config["total_steps"]))
++    
++    # Manually set the current learning rate to match where we left off (without stepping)
++    if "current_lr" in data:
++        trainer.current_lr = current_lr
++        
++    # Update state variables from checkpoint
++    if perm is not None:
++        trainer.perm = perm
++    else:
++        trainer.perm = None
++    trainer.pos = pos
++    trainer.step_count = step_count
++    
++    # The training loop expects `trainer.x` and `trainer.y` to be available.
++    # We don't store them in the checkpoint, but `_get_data` handles lazy loading.
++    # However, `train_step` uses `self.x` directly before calling `_get_data`.
++    # So we must ensure `x` and `y` exist. We can set `trainer.x` to None so it triggers generation.
++    trainer.x = None
++    trainer.y = None
++    
++    return trainer
++

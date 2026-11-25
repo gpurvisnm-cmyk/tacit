@@ -1,0 +1,62 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..2e2c0f0 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,37 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    
++    # Compute pairwise logits: [batch, batch]
++    # q @ d.T computes q_i @ d_j for all pairs.
++    logits = (q @ d.T) / temperature
++    
++    # The original algorithm constructs a list of candidates for each query i containing:
++    # 1. The positive match (d[i]) at the start.
++    # 2. All other documents d[j] where doc_ids[j] != doc_ids[i].
++    # Since `make_batch` ensures all doc_ids in a batch are unique, for any i, 
++    # the set {j | doc_ids[j] == doc_ids[i]} is exactly {i}.
++    # Therefore, the list of logits computed by the original loop contains ALL elements of row i.
++    # The loss is -log_softmax(logits_i)[0]. Note that in the original code, the positive
++    # (q[i]@d[i]) is placed at index 0 of the candidates list, but since the softmax denominator
++    # sums over ALL candidates, the position doesn't matter for the probability value.
++    # Thus, we simply need to compute -log(exp(l_pos) / sum(exp(all))) where l_pos is logits[i,i].
++    
++    # To do this efficiently without python loops:
++    # 1. Extract diagonal logits (positive matches).
++    # 2. Compute log-sum-exp of the entire row (diagonal + off-diagonals) using a stable formula.
++    # 3. The probability of the positive is exp(diag) / sum(exp(all)).
++    #    Loss = -log(P) = diag_log - logsumexp(row).
++    
++    diag_logits = torch.diag(logits)  # Shape: [batch]
++    
++    # Compute logsumexp for each row stably.
++    # LSE(x) = max(x) + log(sum(exp(x - max(x))))
++    row_max, _ = torch.max(logits, dim=1)
++    log_sum_exp = row_max + torch.log(torch.sum(torch.exp(logits - row_max.unsqueeze(1)), dim=1))
++    
++    # Loss for each query i: logits[i,i] - LSE(row_i)
++    loss_per_sample = diag_logits - log_sum_exp
++    
++    return loss_per_sample.mean()

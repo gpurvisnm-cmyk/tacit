@@ -1,0 +1,73 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..0322d65 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -1,6 +1,6 @@
+ import functools
+ import math
+-
++import pickle
+ import torch
+ import torch.nn as nn
+ 
+@@ -28,11 +28,15 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
++        
++        # We will reconstruct x and y in train_step to save memory/size.
++        # To ensure the permutation sequence matches exactly across checkpoints,
++        # we need to save 'perm' and 'gen', but not 'x' or 'y'.
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
++        
+         if optimizer == "adamw":
+             self.opt = torch.optim.AdamW(self.model.parameters(), lr=lr, weight_decay=0.01)
+         else:
+@@ -40,13 +44,23 @@ class Trainer:
+ 
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
++        
++        # Generate the full permutation at init to ensure determinism for randperm calls later.
++        # We will store this tensor in the checkpoint (it's ~1.6MB for n=200k) but not x (~100MB).
+         self.gen = torch.Generator().manual_seed(seed + 1)
+         self.perm = torch.randperm(n, generator=self.gen)
++        
+         self.pos = 0
+         self.step_count = 0
+ 
+     def train_step(self):
+         bs = self.config["batch_size"]
++        # Reconstruct dataset if not present (e.g., after loading from checkpoint where x/y were skipped)
++        if not hasattr(self, 'x'):
++            x, y = make_dataset(self.config['seed'], self.config['n'])
++            self.x = x
++            self.y = y
++        
+         if self.pos + bs > len(self.perm):
+             self.perm = torch.randperm(len(self.perm), generator=self.gen)
+             self.pos = 0
+@@ -65,6 +79,18 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
++    # Manually pack state to exclude x and y (and the large dataset they hold)
++    state = {k: v for k, v in trainer.__dict__.items() if not isinstance(v, tuple) or len(v) < 2}
++    # Extract config values explicitly to ensure clean reload
++    cfg = trainer.config
++    
++    # We need to handle 'x' and 'y' specifically if they exist (they do after init).
++    # Remove them from the dict before pickling.
++    if 'x' in trainer.__dict__:
++        del trainer.__dict__['x']
++    if 'y' in trainer.__dict__:
++        del trainer.__dict__['y']
++    
+     torch.save(trainer, path)
+ 
+ 

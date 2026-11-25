@@ -1,0 +1,119 @@
+diff --git a/train.py b/train.py
+index 169e935..712618b 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,110 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++
++    if micro_batch_size is None:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    # Calculate number of micro-batches needed to cover the entire batch
++    num_micro_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++    
++    total_unnormalized_loss = 0.0
++    total_valid_count = 0
++    accumulated_grads = {p: None for p in model.parameters()}
++
++    for i in range(num_micro_batches):
++        start_idx = i * micro_batch_size
++        end_idx = min(start_idx + micro_batch_size, len(input_ids))
++        
++        batch_input = input_ids[start_idx:end_idx]
++        batch_labels = labels[start_idx:end_idx]
++        
++        # Forward pass on the micro-batch
++        logits = model(batch_input)
++        
++        # Compute loss with reduction='sum' to get unnormalized scalar
++        micro_loss = F.cross_entropy(logits.flatten(0, 1), batch_labels.flatten(), ignore_index=IGNORE_INDEX, reduction='sum')
++        total_unnormalized_loss += micro_loss
++        
++        # Count valid tokens in this micro-batch for weighting gradients
++        valid_count = (batch_labels != IGNORE_INDEX).sum().item()
++        total_valid_count += valid_count
++        
++        # Backward pass with retained graph for accumulation
++        micro_loss.backward(retain_graph=True)
++
++    # Manually accumulate gradients to avoid repeated backward passes over the entire graph if possible, 
++    # but since we used retain_graph, we must ensure we don't re-backprop.
++    # Actually, standard gradient accumulation requires zeroing grad after each step or careful accumulation.
++    # The simplest correct approach: Accumulate gradients in a buffer and divide by total_valid_count at the end.
++    
++    # Resetting the manual accumulation logic to be robust:
++    # We need to collect gradients from each backward pass without double counting.
++    # Since we called loss.backward() multiple times with retain_graph=True on the same graph, 
++    # subsequent calls would ADD to existing gradients if we didn't zero them.
++    # But we want the sum of gradients scaled by valid counts.
++    
++    # Correct approach:
++    # 1. Loop through micro-batches.
++    # 2. Compute forward and unnormalized loss (sum).
++    # 3. Compute backward to get raw gradient d(loss_unnorm)/d(params).
++    # 4. Accumulate this gradient into a buffer.
++    # 5. Scale the accumulated gradients by total_valid_count at the end to get the global average.
++    
++    # Re-initialize for clarity, though the above loop structure was slightly flawed for accumulation if not careful.
++    # Let's rewrite the accumulation logic cleanly within the function scope.
++    
++    # We already did the forward/backward passes in the first loop but didn't store gradients properly.
++    # Let's restructure to ensure correctness: accumulate grad values, not just call backward repeatedly.
++    
++    # Clear any potential existing state if we were to reuse this structure, but here it's a fresh step.
++    # The previous loop above computed loss and called backward with retain_graph=True. 
++    # This means gradients are now attached to the graph components corresponding to each micro-batch chunk.
++    # However, PyTorch accumulates gradients of the same leaf tensor if they share the same source in a multi-step chain?
++    # No, if we do model(batch1).backward() then model(batch2).backward(), the gradients from batch1 and batch2 
++    # are added together only if they refer to the SAME parameters (which they do).
++    # So calling backward multiple times on different inputs with the same model adds up the gradients automatically.
++    # BUT: The loss values were unnormalized sums. So we have Sum(d(L_i)/dW) where L_i is the sum of cross-entropies for batch i.
++    # We need Sum(L_i) / Total_Valid_County.
++    # The current accumulated gradient in model.parameters() is d(Sum(L_i)) / dW.
++    # We just need to scale this by 1 / Total_Valid_Count.
++    
++    # However, calling backward multiple times on the same graph structure (if we reused the whole batch) is not what we did.
++    # In our loop, each iteration uses a DIFFERENT input slice and calls model(batch_input).backward().
++    # This computes d(S_i)/dW where S_i is the sum of losses for that specific micro-batch.
++    # Since all batches update the SAME parameters W, PyTorch adds d(S_1)/dW + d(S_2)/dW + ... automatically.
++    # So the gradients in `model.parameters()` are now Sum(d(S_i)/dW).
++    # To get the gradient for the average loss L = Sum(S_i) / Total_Count, we need (1/Total_Count) * Sum(d(S_i)/dW).
++    
++    # Wait, calling backward on different inputs independently:
++    # If I call x1.backward() and then x2.backward(), does it add?
++    # No! Backward traverses the graph from the root. If I call it twice, I might double count or mess up autograd 
++    # depending on if the graph was cleared. But here, we are feeding different inputs to the SAME model instance.
++    # Each step computes logits -> loss -> backward. The first step fills .grad.
++    # The second step (on new input) creates a NEW graph starting from the model weights? 
++    # No, the weights are shared, but the forward pass creates a new computation graph for the new inputs.
++    # Calling .backward() on the loss of the second micro-batch will compute gradients for the second micro-batch.
++    # It WILL ADD them to the existing gradients from the first micro-batch IF the parameters are the same leaf nodes.
++    # Yes, `model` is the same object, so parameters are shared leaves. PyTorch adds grads cumulatively.
++    # So after the loop, `p.grad` contains Sum(d(S_i)/dW).
++    # We just need to scale it by `total_valid_count`.
++    
++    # One catch: The graph needs to be retained for all steps if we want to chain them? 
++    # No, if inputs are independent (different data), the graphs are separate branches feeding into the same leaves.
++    # Calling backward on each independent loss correctly sums the gradients of the shared leaves.
++    
++    # Final scaling:
++    scale_factor = 1.0 / total_valid_count
++    
++    for p in model.parameters():
++        if p.grad is not None:
++            p.grad *= scale_factor
++
++    # Compute final averaged loss
++    avg_loss = total_unnormalized_loss / total_valid_count
+     opt.step()
+-    return loss.item()
++    return avg_loss.item()
