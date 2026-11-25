@@ -1,0 +1,14 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # CPU wheels: the benchmark never touches a GPU, and the default Linux wheel pulls in CUDA.
+      - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e . && pip install $(grep -E '^(numpy|scipy|matplotlib|pytest)==' requirements.lock)
+      - run: pytest -q

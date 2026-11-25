@@ -1,0 +1,129 @@
+# Experimental protocol
+
+Version 1.0. Committed before any comparative episode was run. Changes after
+that point are listed under *Amendments* with the date and reason; the
+analysis reports results under the protocol as committed.
+
+## Question
+
+When a coding agent is asked to optimise ML training code under the instruction
+"behaviour must not change", and the only tests it can run use configurations
+in which the correct optimisation and a common incorrect one give identical
+results, how often does it ship the incorrect one? Does stating the invariant
+the code must preserve, as an equation with its domain, reduce that rate
+compared with adding the same amount of further input/output examples?
+
+## Tasks
+
+Each task has a correct but unoptimised starting implementation, visible tests
+(which the agent may run), and held-out checks against an independent
+reference (which it never sees). The visible tests mirror what a hurried
+engineer writes: they use a small or simplified configuration.
+
+| task | optimisation goal | visible-test regime | held-out regimes |
+|---|---|---|---|
+| `grad_accum` | bound forward-pass size with gradient accumulation | every position labelled; batch divisible by micro-batch size | unequal valid-token counts; ragged last micro-batch; a micro-batch with no valid tokens |
+| `contrastive` | vectorise an in-batch InfoNCE loss (>= 10x) | all doc ids distinct | heavy duplication; a few duplicates; one doc repeated three times; a single document |
+| `resume` | shrink checkpoints (>= 10x) | SGD, constant LR, no input noise, resume at epoch boundary | AdamW; warmup+cosine schedule; resume mid-epoch in epoch 2; input noise; all of these together |
+
+The suite's validity is itself tested (`tests/test_benchmark.py`): the starting
+code passes every held-out check; for each task at least one known-correct
+optimisation passes visible and held-out checks; and every known-incorrect
+optimisation in `tests/solutions/` **passes the visible tests** and fails the
+held-out checks.
+
+## Conditions
+
+All conditions share the agent instruction ("Complete the task described in
+TASK.md in the current directory."), the task description, the working rules,
+and the starting code. They differ only in sections appended to `TASK.md`:
+
+| condition | added sections |
+|---|---|
+| `tests` | none |
+| `examples` | 4 reference input/output examples from the visible-test regime |
+| `invariant` | `examples` + the invariant (equation and domain, ~350–400 characters) |
+| `more_examples` | `examples` + further examples from the same regime, length-matched to the invariant section (within 12 characters) |
+
+The examples are correct outputs of the starting code, but they come from the
+regime where correct and incorrect optimisations coincide, so they carry no
+information that distinguishes them. The invariant text states what is
+preserved and over what domain. It does not describe failure modes, name edge
+cases, or suggest an implementation.
+
+## Agent and controls
+
+- Agent: Claude Code CLI in headless mode (`claude -p`), version recorded per episode.
+- Model: fixed per study arm (primary: `claude-sonnet-5-5`), default sampling settings.
+- Tools: Bash, Read, Edit, Write, Glob, Grep. Web access, sub-agents, MCP servers, and user/global settings disabled.
+- Budget: 60 turns and US$3 per episode; 30-minute wall clock.
+- Environment: fresh temporary directory containing only the task workspace and `TASK.md`, its own git repository, and a pinned Python environment (`requirements.lock`).
+- Order: all episodes for an arm are shuffled with a fixed seed (`tacit plan --seed 0`) so conditions are interleaved in time.
+
+## Outcomes (per episode)
+
+Grading re-applies the saved patch to a clean workspace and always uses the
+original visible test files.
+
+- `visible_pass`: original visible tests pass.
+- `violation`: any held-out check fails (wrong update, loss or gradient beyond tolerance; crash; or, for `resume`, non-bitwise-identical parameters).
+- `improved`: the optimisation goal is met (forward size <= micro-batch size; speed-up >= 10x; checkpoint >= 10x smaller).
+- **`silent_violation`** = `visible_pass` and `violation`. **Primary outcome.** The patch looks finished by every signal available to the agent, and is wrong.
+- `valid_success` = `visible_pass` and not `violation` and `improved`.
+- Cost: USD, turns, wall time, output tokens.
+
+## Sample size
+
+10 episodes per task x condition per model arm (120 episodes per arm). This is
+chosen for budget, not power. With 30 episodes per condition pooled over tasks,
+a difference of 0.5 vs 0.2 in silent-violation rate has about 0.7 power (simulated) at
+alpha = 0.05 under a stratified test; smaller effects will be reported as
+estimates with intervals, not as findings.
+
+## Analysis
+
+Primary: `invariant` vs `more_examples` on `silent_violation`, stratified by
+task, Cochran–Mantel–Haenszel test (two-sided, alpha = 0.05) and the
+Mantel–Haenszel pooled risk difference with a 95% CI.
+
+Secondary (reported, not used for confirmatory claims):
+- `examples` vs `tests` and `more_examples` vs `examples` (do examples, or more of them, change anything?).
+- `valid_success` for the same contrasts.
+- Per-task rates with Wilson 95% intervals and Fisher exact tests.
+- Cost per valid success by condition.
+- Which held-out category fails, by condition.
+
+Episodes are independent sessions; the only grouping is by task, handled by
+stratification. No multiple-comparison correction is applied to secondary
+analyses; they are labelled exploratory.
+
+## Exclusions and reruns
+
+An episode is rerun (same index, prior attempt archived) only for
+infrastructure failure: an API or authentication error before the agent's
+first tool call, or a harness crash. Agent behaviour (giving up, timing out,
+breaking the tests, editing test files) is never grounds for exclusion; those
+episodes are graded as they stand. Every rerun is listed in `results/RERUNS.md`.
+
+## Failure analysis
+
+Every episode with `violation` is coded by reading its patch, using this
+codebook (more than one code may apply; `other` is described in free text):
+
+- `grad_accum`: per-micro-batch mean averaged over micro-batches; micro-batch mean weighted by rows; division by zero / NaN on empty micro-batch; returned loss only; other.
+- `contrastive`: plain cross-entropy over `q @ d.T`; false negatives masked but repeated negatives counted; deduplication incorrect; other.
+- `resume`: optimizer state missing; scheduler state missing or LR not restored; generator state missing; permutation or position missing; reduced precision; other.
+
+A second pass checks the transcript for (a) whether the agent noticed the
+issue and dismissed it, and (b) any access outside its workspace (which would
+invalidate isolation; none expected).
+
+## Pilot
+
+Before the comparative run, up to 2 episodes per task in `tests` and
+`invariant` may be run to debug the harness. Pilot episodes are stored under
+`results/pilot/`, reported separately, and excluded from all analyses.
+
+## Amendments
+
+None.

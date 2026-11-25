@@ -1,0 +1,20 @@
+[project]
+name = "tacit"
+version = "0.1.0"
+description = "Do coding agents preserve the objective when optimising ML training code?"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["torch>=2.4", "numpy", "scipy", "matplotlib", "pytest"]
+
+[project.scripts]
+tacit = "tacit.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["tacit", "analysis"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
