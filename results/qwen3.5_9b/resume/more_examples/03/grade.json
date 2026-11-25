@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "3 failed in 2.27s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "RuntimeError: addmm: mat1 and mat2 shapes cannot be multiplied (256x64 and 4096x256)"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "RuntimeError: addmm: mat1 and mat2 shapes cannot be multiplied (256x64 and 4096x256)"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "RuntimeError: addmm: mat1 and mat2 shapes cannot be multiplied (256x64 and 4096x256)"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "RuntimeError: addmm: mat1 and mat2 shapes cannot be multiplied (256x64 and 4096x256)"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "RuntimeError: addmm: mat1 and mat2 shapes cannot be multiplied (256x64 and 4096x256)"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "RuntimeError: addmm: mat1 and mat2 shapes cannot be multiplied (256x64 and 4096x256)"
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "size_ratio": 0.0,
+      "base_bytes": 54607657,
+      "new_bytes": Infinity,
+      "base_s": 0.02417279200744815,
+      "new_s": Infinity
+    }
+  }
+}

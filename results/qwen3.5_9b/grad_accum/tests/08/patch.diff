@@ -1,0 +1,50 @@
+diff --git a/train.py b/train.py
+index 169e935..e54c9a4 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,41 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++    
++    if micro_batch_size is not None:
++        # Split the batch into chunks of size micro_batch_size
++        num_steps = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++        
++        total_loss = torch.tensor(0.0, device=input_ids.device)
++        gradients = {}
++        
++        for i in range(num_steps):
++            start = i * micro_batch_size
++            end = min(start + micro_batch_size, len(input_ids))
++            
++            chunk_input = input_ids[start:end]
++            chunk_labels = labels[start:end]
++            
++            logits = model(chunk_input)
++            chunk_loss = F.cross_entropy(logits.flatten(0, 1), chunk_labels.flatten(), ignore_index=IGNORE_INDEX)
++            
++            total_loss += chunk_loss
++            
++            # Accumulate gradients without stepping
++            grad = torch.autograd.grad(chunk_loss, [m for m in model.parameters()], retain_graph=True, allow_unused=True)
++            if grad:
++                for p, g in zip(model.parameters(), grad):
++                    if p.grad is None:
++                        p.grad = g
++                    else:
++                        p.grad += g
++    
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        
++        # Standard backward
++        loss.backward()
++    
+     opt.step()
+-    return loss.item()
++    return total_loss.item() if 'total_loss' in locals() else loss.item()

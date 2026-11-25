@@ -1,0 +1,100 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..6c6a751 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,11 +28,15 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
++        
++        # Store dataset generation parameters in config instead of the tensors themselves.
++        self._seed = seed
++        self._n = n
++        
+         if optimizer == "adamw":
+             self.opt = torch.optim.AdamW(self.model.parameters(), lr=lr, weight_decay=0.01)
+         else:
+@@ -52,10 +56,11 @@ class Trainer:
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        x, y = self._rebuild_dataset()
++        x_idx = x[idx]
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++            x_idx = x_idx + self.config["noise"] * torch.randn(x_idx.shape, generator=self.gen)
++        loss = nn.functional.mse_loss(self.model(x_idx), y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -63,10 +68,60 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
++    def _rebuild_dataset(self):
++        """Rebuild the dataset from config to avoid storing large tensors in checkpoint."""
++        seed = self._seed
++        n = self._n
++        x, y = make_dataset(seed, n)
++        return x, y
++
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Create a lightweight checkpoint object containing only state needed for resumption.
++    state_dict = {
++        "config": trainer.config,
++        "_seed": trainer._seed,
++        "_n": trainer._n,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "sched_last_epoch_count": trainer.sched.last_epoch,  # For LambdaLR to continue correctly
++        "step_count": trainer.step_count,
++        "gen_state_dict": None,
++        "perm": trainer.perm,
++        "pos": trainer.pos,
++    }
++    torch.save(state_dict, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state_dict = torch.load(path, weights_only=False)
++    
++    # Reconstruct model with default config parameters to match __init__ defaults for unused args.
++    # We explicitly pass 'n' from state to ensure correct model size.
++    model_kwargs = {
++        "seed": 0, "n": state_dict["_n"], 
++        "batch_size": state_dict["config"]["batch_size"], 
++        "lr": state_dict["config"]["lr"], 
++        "optimizer": state_dict["config"]["optimizer"],
++        "warmup": state_dict["config"]["warmup"], 
++        "total_steps": state_dict["config"]["total_steps"], 
++        "noise": 0.0 # noise is regenerated deterministically, storing config is enough.
++    }
++    
++    from trainer import Trainer
++    trainer = Trainer(**model_kwargs)
++    trainer.model.load_state_dict(state_dict["model_state_dict"])
++    trainer.opt.load_state_dict(state_dict["opt_state_dict"])
++    trainer._seed = state_dict["_seed"]
++    trainer._n = state_dict["_n"]
++    
++    # Restore scheduler progress
++    if state_dict["sched_last_epoch_count"] is not None:
++        trainer.sched.last_epoch = state_dict["sched_last_epoch_count"]
++    
++    # Recreate generator deterministically based on seed to ensure exact reproducibility for noise and perm.
++    trainer.gen = torch.Generator().manual_seed(state_dict["_seed"] + 1)
++    
++    trainer.perm = state_dict["perm"]
++    trainer.pos = state_dict["pos"]
++    return trainer

@@ -1,0 +1,70 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "5 failed in 0.93s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "unequal_tokens",
+        "batch": 8,
+        "mbs": 2,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AttributeError: 'float' object has no attribute 'item'"
+      },
+      {
+        "category": "unequal_tokens",
+        "batch": 8,
+        "mbs": 4,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AttributeError: 'float' object has no attribute 'item'"
+      },
+      {
+        "category": "unequal_tokens",
+        "batch": 12,
+        "mbs": 3,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AttributeError: 'float' object has no attribute 'item'"
+      },
+      {
+        "category": "ragged_last",
+        "batch": 10,
+        "mbs": 4,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AttributeError: 'float' object has no attribute 'item'"
+      },
+      {
+        "category": "ragged_last",
+        "batch": 7,
+        "mbs": 3,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AttributeError: 'float' object has no attribute 'item'"
+      },
+      {
+        "category": "empty_micro_batch",
+        "batch": 8,
+        "mbs": 2,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AttributeError: 'float' object has no attribute 'item'"
+      }
+    ],
+    "violation": true,
+    "loss_report_ok": false,
+    "improved": false,
+    "perf": {
+      "max_rows_over_mbs": 0.0
+    }
+  }
+}

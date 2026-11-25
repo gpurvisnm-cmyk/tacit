@@ -1,0 +1,43 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..4bb4c17 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,18 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute full similarity matrix: logits[i, j] = q[i] @ d[j] / temperature
++    logits = (q @ d.T) / temperature
++    
++    # Extract positive scores: q[i] @ d[i] corresponds to the diagonal of logits.
++    pos_logits = torch.diagonal(logits, dim1=1, dim2=0)
++    
++    # Compute logsumexp for each row to perform softmax normalization.
++    # This replaces the loop that computes exp(logits) manually.
++    lse = torch.logsumexp(logits, dim=1)
++    
++    # The loss for a single query i is -log(exp(pos_logit) / sum_j(exp(all_logits)))
++    # which simplifies to: pos_logit - logsumexp(row_i).
++    losses = pos_logits - lse
++    
++    return losses.mean()

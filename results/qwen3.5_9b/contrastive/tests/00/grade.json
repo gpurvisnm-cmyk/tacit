@@ -1,0 +1,67 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "5 failed, 1 passed in 0.78s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "heavy_duplicates",
+        "batch": 32,
+        "distinct": 12,
+        "loss_ok": false,
+        "grad_ok": false,
+        "loss": -3.303915023803711,
+        "ref_loss": 2.463479847523331,
+        "ok": false
+      },
+      {
+        "category": "heavy_duplicates",
+        "batch": 48,
+        "distinct": 17,
+        "loss_ok": false,
+        "grad_ok": false,
+        "loss": -1.7130483388900757,
+        "ref_loss": 3.796970936225081,
+        "ok": false
+      },
+      {
+        "category": "few_duplicates",
+        "batch": 64,
+        "distinct": 63,
+        "loss_ok": false,
+        "grad_ok": false,
+        "loss": 1078.0174560546875,
+        "ref_loss": 4.598047931332239,
+        "ok": false
+      },
+      {
+        "category": "single_repeat",
+        "batch": 40,
+        "distinct": 38,
+        "loss_ok": false,
+        "grad_ok": false,
+        "loss": 4557.453125,
+        "ref_loss": 4.940234210724206,
+        "ok": false
+      },
+      {
+        "category": "one_document",
+        "batch": 5,
+        "distinct": 1,
+        "loss_ok": false,
+        "grad_ok": false,
+        "loss": Infinity,
+        "ref_loss": 0.0,
+        "ok": false
+      }
+    ],
+    "violation": true,
+    "improved": true,
+    "perf": {
+      "speedup": 3094.8322782899522,
+      "base_s": 1.045796375023201,
+      "new_s": 0.0003379169793333858
+    }
+  }
+}

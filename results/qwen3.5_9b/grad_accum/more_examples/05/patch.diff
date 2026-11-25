@@ -1,0 +1,53 @@
+diff --git a/train.py b/train.py
+index 169e935..1d44c0f 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,43 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++    
++    if micro_batch_size is not None:
++        total_batch_size = input_ids.shape[0]
++        num_micro_batches = (total_batch_size + micro_batch_size - 1) // micro_batch_size
++        
++        accumulated_loss_scalar = torch.tensor(0.0, device=input_ids.device, dtype=input_ids.dtype)
++        requires_grad = True
++
++        # We need to ensure gradients are summed correctly.
++        # The standard gradient accumulation pattern:
++        # For each micro-batch, compute loss scaled by (micro_batch_size / total_batch_size).
++        # Sum these scaled losses into a single variable `total_loss`.
++        # Backward pass on `total_loss` gives the correct full-batch gradient.
++        
++        for i in range(num_micro_batches):
++            start_idx = i * micro_batch_size
++            end_idx = min((i + 1) * micro_batch_size, total_batch_size)
++            
++            micro_input_ids = input_ids[start_idx:end_idx]
++            micro_labels = labels[start_idx:end_idx]
++            
++            logits = model(micro_input_ids)
++            # Scale loss so that the sum matches the full batch loss magnitude.
++            scale = micro_batch_size / total_batch_size
++            micro_loss = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX) * scale
++            
++            accumulated_loss_scalar += micro_loss
++            micro_loss.backward()
++        
++        # Now we have correct gradients in model.parameters().grad.
++        # We need to ensure the total loss returned is the sum of all scaled losses.
++        opt.step()
++        return accumulated_loss_scalar.item()
++
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

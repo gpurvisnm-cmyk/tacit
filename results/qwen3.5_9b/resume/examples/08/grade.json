@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "3 failed in 1.82s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'torch._C.Generator' object has no attribute 'state_dict'"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'torch._C.Generator' object has no attribute 'state_dict'"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "AttributeError: 'torch._C.Generator' object has no attribute 'state_dict'"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'torch._C.Generator' object has no attribute 'state_dict'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "AttributeError: 'torch._C.Generator' object has no attribute 'state_dict'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "AttributeError: 'torch._C.Generator' object has no attribute 'state_dict'"
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "size_ratio": 0.0,
+      "base_bytes": 54607657,
+      "new_bytes": Infinity,
+      "base_s": 0.037296999973477796,
+      "new_s": Infinity
+    }
+  }
+}

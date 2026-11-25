@@ -1,0 +1,11 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "1 error in 0.55s"
+  },
+  "heldout": {
+    "violation": true,
+    "improved": false,
+    "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/Users/grahampurvis/Documents/tacit/tacit/grade.py\", line 78, in <module>\n    _main(*sys.argv[1:3])\n  File \"/Users/grahampurvis/Documents/tacit/tacit/grade.py\", line 72, in _main\n    mod = _load(module, Path(workspace) / f\"{module}.py\")\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/grahampurvis/Documents/tacit/tacit/grade.py\", line 62, in _load\n    spec.loader.exec_module(mod)\n  File \"<frozen importlib._bootstrap_external>\", line 936, in exec_module\n  File \"<frozen importlib._bootstrap_external>\", line 1074, in get_code\n  File \"<frozen importlib._bootstrap_external>\", line 1004, in source_to_code\n  File \"<frozen importlib._bootstrap>\", line 241, in _call_with_frames_removed\n  File \"/var/folders/rl/b9t0f3h5511_vz_25nm89t000000gn/T/tmp3_14228n/ws/loss.py\", line 90\n    col_idx = inv.unsqueeze(0).expand(q.shape[0, 1)\n                                                  ^\nSyntaxError: closing parenthesis ')' does not match opening parenthesis '['\n"
+  }
+}

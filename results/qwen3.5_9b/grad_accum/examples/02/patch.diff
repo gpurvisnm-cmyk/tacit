@@ -1,0 +1,48 @@
+diff --git a/train.py b/train.py
+index 169e935..4fccfa5 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,38 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++
++    # Split into micro-batches if necessary for memory efficiency
++    if micro_batch_size is not None:
++        num_micro_batches = max(1, (len(input_ids) + micro_batch_size - 1) // micro_batch_size)
++        total_loss = 0.0
++        
++        for i in range(num_micro_batches):
++            start_idx = i * micro_batch_size
++            end_idx = min(start_idx + micro_batch_size, len(input_ids))
++            chunk_input = input_ids[start_idx:end_idx]
++            chunk_labels = labels[start_idx:end_idx]
++
++            logits = model(chunk_input)
++            chunk_loss = F.cross_entropy(logits.flatten(0, 1), chunk_labels.flatten(), ignore_index=IGNORE_INDEX)
++            
++            # Retain gradients to accumulate them properly
++            chunk_loss.backward(retain_graph=True)
++            total_loss += chunk_loss
++            
++        # Scale the accumulated gradients by the inverse of the number of micro-batches
++        scale = 1.0 / num_micro_batches
++        for p in model.parameters():
++            if p.grad is not None:
++                p.grad *= scale
++
++        opt.step()
++        return total_loss.item()
++    
++    else:
++        # Original behavior: run the whole batch at once
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

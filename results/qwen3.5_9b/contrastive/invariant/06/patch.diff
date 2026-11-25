@@ -1,0 +1,38 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..693d771 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,13 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute all pair-wise similarities efficiently in one matrix operation
++    logits = q @ d.T / temperature
++    
++    # Create a mapping from each distinct doc_id to a unique index (0..K-1)
++    # torch.unique returns sorted unique values; searchsorted finds their indices.
++    unique_doc_ids = torch.unique(doc_ids)
++    targets = torch.searchsorted(unique_doc_ids, doc_ids).long()
++    
++    # Compute cross entropy loss and take mean over batch dimension
++    return F.cross_entropy(logits, targets) / q.shape[0]

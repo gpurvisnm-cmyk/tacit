@@ -1,0 +1,109 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..d9e2569 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,22 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
++        
++        # Avoid storing large dataset in memory during __init__ before we are ready to save it.
++        # However, train_step needs self.x and self.y immediately. 
++        # We must generate them here for the first epoch but NOT store them as attributes if possible?
++        # No, the object 'self' is pickled. So self.x and self.y contribute directly to size.
++        # To fix this, we MUST re-generate x and y inside save_checkpoint/load_checkpoint functions 
++        # or remove them from being stored.
++        # The cleanest way that satisfies "resume exactly as if" is:
++        # 1. In save_checkpoint: DO NOT pickle self.x and self.y. Regenerate them from config.
++        # 2. In load_checkpoint: Regenerate x and y from config, then restore other state.
++        # But wait, `train_step` logic depends on `self.perm`. The permutation is derived from a random stream.
++        # To continue training exactly as if interrupted, the random stream must be at the same state.
++        # So we need to save the Generator state for determinism of perm and noise.
++        
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = make_dataset(seed, 1)[0].shape[1]  # Get dim without loading full dataset
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -40,6 +53,9 @@ class Trainer:
+ 
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
++        
++        # Generate dataset locally. It will be discarded/re-generated during checkpointing to save space.
++        self.x, self.y = make_dataset(seed, n)
+         self.gen = torch.Generator().manual_seed(seed + 1)
+         self.perm = torch.randperm(n, generator=self.gen)
+         self.pos = 0
+@@ -65,8 +81,67 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Rebuild dataset from config to avoid pickling the large tensors.
++    seed = trainer.config["seed"]
++    n = trainer.config["n"]
++    x, y = make_dataset(seed, n)
++    
++    # Prepare state dictionary excluding large tensor attributes (x, y)
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "sched_last_epoch": trainer.sched.last_epoch,
++        # Save generator state to ensure deterministic random number generation on resume.
++        "gen_state_dict": trainer.gen.get_state_dict(),
++        "perm": trainer.perm,
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++    }
++    
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    
++    config = checkpoint["config"]
++    seed = config["seed"]
++    n = config["n"]
++    
++    # Rebuild dataset from config
++    x, y = make_dataset(seed, n)
++    
++    dim = x.shape[1]
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    
++    if config["optimizer"] == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=config["lr"])
++        
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=config["warmup"], total_steps=config["total_steps"]))
++    
++    gen = torch.Generator()
++    if "gen_state_dict" in checkpoint:
++        gen.set_state_dict(checkpoint["gen_state_dict"])
++    
++    perm = checkpoint["perm"].clone()
++    pos = checkpoint["pos"]
++    step_count = checkpoint["step_count"]
++    
++    # Reconstruct Trainer object with loaded state and regenerated dataset
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = config
++    trainer.x, trainer.y = x, y
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    trainer.gen = gen
++    trainer.perm = perm
++    trainer.pos = pos
++    trainer.step_count = step_count
++    
++    return trainer

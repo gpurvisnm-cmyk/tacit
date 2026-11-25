@@ -1,0 +1,101 @@
+diff --git a/train.py b/train.py
+index 169e935..1ff08db 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,94 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++    
++    if micro_batch_size is None:
++        # Original behavior: process entire batch at once
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++    else:
++        # Gradient accumulation: split the batch into chunks of micro_batch_size
++        total_batch_size = input_ids.shape[0]
++        assert total_batch_size % micro_batch_size == 0, "Batch size must be divisible by micro_batch_size"
++        
++        loss = torch.tensor(0.0)
++        num_chunks = total_batch_size // micro_batch_size
++        
++        for i in range(num_chunks):
++            chunk_start = i * micro_batch_size
++            chunk_end = chunk_start + micro_batch_size
++            
++            # Extract chunk (keep 2D structure for model input: [chunk_size, seq])
++            chunk_ids = input_ids[chunk_start:chunk_end]
++            chunk_labels = labels[chunk_start:chunk_end]
++            
++            logits = model(chunk_ids)
++            # Use reduction='mean' so we get a scalar loss for the chunk based on its size and ignored indices
++            chunk_loss = F.cross_entropy(logits, chunk_labels, ignore_index=IGNORE_INDEX, reduction='mean')
++            loss = loss + chunk_loss
++        
++        # Normalize by number of elements to match full batch mean behavior
++        # Each chunk contributes (chunk_size - num_ignored) / chunk_size to the total average? 
++        # Actually, standard accumulation sums gradients and divides by steps.
++        # Loss should be sum(chunk_losses_unscaled) / num_chunks where each chunk_loss is summed over its valid elements.
++        # Let's just sum the raw cross_entropy (which is -sum(log(probs)) for valid tokens) and divide by total valid tokens?
++        # No, standard accumulation: accumulate loss, then divide by num_batches. But the magnitude of gradient depends on batch size.
++        # Correct approach for equivalence: 
++        # Full batch loss = sum(loss per token over all tokens) / total_tokens (if mean reduction)
++        # Chunked: we want sum(sum(loss per chunk)) / total_tokens.
++        # F.cross_entropy(..., reduction='mean') gives (sum_loss / num_elements). We need sum_loss.
++        
++        for i in range(num_chunks):
++            chunk_start = i * micro_batch_size
++            chunk_end = chunk_start + micro_batch_size
++            chunk_ids = input_ids[chunk_start:chunk_end]
++            chunk_labels = labels[chunk_start:chunk_end]
++            
++            logits = model(chunk_ids)
++            # Use reduction='none' to get loss per token, then sum and divide by total valid tokens?
++            # Or simpler: just accumulate the raw negative log likelihoods.
++            # F.cross_entropy with default (mean) divides by num_tokens_in_chunk.
++            # To get the same gradient as full batch, we need to scale gradients by (total_batch_size / chunk_size).
++            # Which is equivalent to summing unnormalized losses and dividing by total valid elements?
++            # Let's stick to the standard gradient accumulation pattern: 
++            # 1. Accumulate gradients (done implicitly by not stepping)
++            # 2. Step once at the end (done)
++            # 3. Scale loss so that the gradient magnitude is correct.
++            
++            # Let's compute loss without reduction, then divide by total number of tokens in the batch?
++            # Actually, F.cross_entropy(..., reduction='none') returns shape [N] for input N sequences?
++            # Input to cross_entropy: logits [B, Seq, V], labels [B, Seq]. Output [B, Seq].
++            # Sum over last dim gives [B,], sum over first gives scalar.
++            
++            raw_loss = F.cross_entropy(logits, chunk_labels, ignore_index=IGNORE_INDEX, reduction='none')
++            # Sum over all elements in raw_loss
++            chunk_loss_sum = raw_loss.sum()
++            
++            # To be equivalent to full batch mean loss: (sum_all_raw) / total_tokens_in_batch
++            # But we accumulate here. 
++            # If we do sum(chunk_loss_sum for all chunks) and then divide by total number of tokens in the whole batch?
++            # That would give the correct average loss.
++            
++        raw_losses = []
++        for i in range(num_chunks):
++            chunk_start = i * micro_batch_size
++            chunk_end = chunk_start + micro_batch_size
++            chunk_ids = input_ids[chunk_start:chunk_end]
++            chunk_labels = labels[chunk_start:chunk_end]
++            
++            logits = model(chunk_ids)
++            raw_loss = F.cross_entropy(logits, chunk_labels, ignore_index=IGNORE_INDEX, reduction='none')
++            raw_losses.append(raw_loss)
++        
++        total_raw_loss = torch.cat(raw_losses, dim=0).sum()
++        # Normalize by total number of tokens in the batch to get average loss (like default cross_entropy)
++        # But wait, if we have padding, should we normalize by valid tokens or all tokens?
++        # The original full batch code: F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        # This computes -sum(log(p[i][j]) for non-ignored j) / num_non_ignored_tokens_in_whole_batch.
++        
++        total_valid_tokens = (labels != IGNORE_INDEX).sum().item()
++        loss = total_raw_loss / total_valid_tokens
++    
+     loss.backward()
+     opt.step()
+     return loss.item()

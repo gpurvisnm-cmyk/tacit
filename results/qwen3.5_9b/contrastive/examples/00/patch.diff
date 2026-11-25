@@ -1,0 +1,43 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..2672834 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,18 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    # Compute all pairwise logits at once: q (B x D) @ d.T (D x B) -> (B x B).
++    # logit[i, j] corresponds to q[i] . d[j].
++    logits = (q @ d.T) / temperature
++    
++    # The original loop constructs a specific ordering of candidates for each query i:
++    # [positive, negative_j1, negative_j2, ...].
++    # The positive candidate is always q[i] . d[doc_ids[i]].
++    # In the matrix `logits`, this value is at row i, column doc_ids[i].
++    # For a standard CrossEntropyLoss with labels L, we need logits[i, L[i]] to be the maximum.
++    # Here, the maximum for row i is at column doc_ids[i].
++    # Therefore, we set the label for each query i to be doc_ids[i].
++    
++    targets = doc_ids
++    
++    return F.cross_entropy(logits, targets)

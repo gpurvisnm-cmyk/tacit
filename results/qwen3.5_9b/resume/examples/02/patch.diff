@@ -1,0 +1,124 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..f19d1e8 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -6,7 +6,6 @@ import torch.nn as nn
+ 
+ 
+ def make_dataset(seed, n=200_000, dim=64):
+-    # Stands in for a dataset read from disk: deterministic given the seed.
+     g = torch.Generator().manual_seed(seed)
+     x = torch.randn(n, dim, generator=g)
+     w = torch.randn(dim, 1, generator=g) / math.sqrt(dim)
+@@ -28,11 +27,12 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+-        torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        
++        # Get dimension without loading full dataset (n=1 is tiny)
++        dim = make_dataset(seed, 1)[0].shape[1]
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
++        
+         if optimizer == "adamw":
+             self.opt = torch.optim.AdamW(self.model.parameters(), lr=lr, weight_decay=0.01)
+         else:
+@@ -40,22 +40,32 @@ class Trainer:
+ 
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
++        
++        # Setup data indices generator
+         self.gen = torch.Generator().manual_seed(seed + 1)
+         self.perm = torch.randperm(n, generator=self.gen)
+         self.pos = 0
+         self.step_count = 0
+ 
++    def _get_dataset(self):
++        return make_dataset(self.config["seed"], self.config["n"])
++
+     def train_step(self):
+         bs = self.config["batch_size"]
++        x_all, y_all = self._get_dataset()
++        
+         if self.pos + bs > len(self.perm):
+             self.perm = torch.randperm(len(self.perm), generator=self.gen)
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
+-        x = self.x[idx]
++        
++        x = x_all[idx]
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
+-        loss = nn.functional.mse_loss(self.model(x), self.y[idx])
++            noise = torch.randn(x.shape, generator=self.gen) * self.config["noise"]
++            x = x + noise
++            
++        loss = nn.functional.mse_loss(self.model(x), y_all[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+         self.opt.step()
+@@ -65,8 +75,57 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    state = {
++        "config": trainer.config,
++        "model_state": trainer.model.state_dict(),
++        "opt_state": trainer.opt.state_dict(),
++        "step_count": trainer.step_count,
++        # Save the generator state to ensure noise reproducibility without storing x/y tensors
++        "gen_state": None if not hasattr(trainer.gen, 'state_dict') else trainer.gen.state_dict(),
++    }
++    torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    data = torch.load(path, weights_only=False)
++    
++    # Restore generator state to ensure noise is identical
++    if "gen_state" in data and data["gen_state"] is not None:
++        g = torch.Generator()
++        g.set_state_dict(data["gen_state"])
++    else:
++        g = None
++    
++    # Rebuild trainer object with restored parameters and generator state
++    # We manually reconstruct the attributes that were saved.
++    config = data["config"]
++    model = nn.Sequential(nn.Linear(make_dataset(config["seed"], 1)[0].shape[1], 256), 
++                           nn.GELU(), nn.Linear(256, 256), nn.GELU(), nn.Linear(256, 1))
++    model.load_state_dict(data["model_state"])
++    
++    if config["optimizer"] == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=config["lr"])
++    opt.load_state_dict(data["opt_state"])
++    
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=config["warmup"], total_steps=config["total_steps"]))
++    
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = config
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    if "step_count" in data:
++        trainer.step_count = data["step_count"]
++    if g is not None:
++        trainer.gen = g
++    else:
++        # If gen state was not saved (e.g., old version), we recreate with seed+1.
++        # However, for exact reproducibility as per requirements, gen_state must be preserved.
++        # Assuming the code path above saves it correctly.
++        trainer.gen = torch.Generator().manual_seed(config["seed"] + 1)
++    trainer.pos = getattr(trainer, 'pos', 0)
++    
++    return trainer

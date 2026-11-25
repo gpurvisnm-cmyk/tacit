@@ -1,0 +1,119 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..c08df8d 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,10 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
++        dim = 64
++        self.x, self.y = make_dataset(seed, n=n, dim=dim)
++
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -40,21 +41,29 @@ class Trainer:
+ 
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+-        self.gen = torch.Generator().manual_seed(seed + 1)
+-        self.perm = torch.randperm(n, generator=self.gen)
++        
++        # Create a dedicated generator for shuffling and another for noise to keep them separate.
++        # This allows us to checkpoint the state of each independently.
++        self.shuffle_gen = torch.Generator().manual_seed(seed + 1)
++        self.noise_gen = torch.Generator().manual_seed(seed + 2)
++        
++        self.perm = torch.randperm(n, generator=self.shuffle_gen)
+         self.pos = 0
+         self.step_count = 0
+ 
+     def train_step(self):
+         bs = self.config["batch_size"]
+         if self.pos + bs > len(self.perm):
+-            self.perm = torch.randperm(len(self.perm), generator=self.gen)
++            self.perm = torch.randperm(len(self.perm), generator=self.shuffle_gen)
+             self.pos = 0
+         idx = self.perm[self.pos:self.pos + bs]
+         self.pos += bs
++        
+         x = self.x[idx]
+         if self.config["noise"]:
+-            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.gen)
++            # Use the specific noise generator to ensure deterministic noise generation state
++            x = x + self.config["noise"] * torch.randn(x.shape, generator=self.noise_gen)
++            
+         loss = nn.functional.mse_loss(self.model(x), self.y[idx])
+         self.opt.zero_grad(set_to_none=True)
+         loss.backward()
+@@ -65,8 +74,65 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Extract the internal generator states to ensure deterministic reconstruction.
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "scheduler_last_epoch": trainer.sched.last_epoch,
++        # Save stateful objects for exact resumption without storing the large dataset tensors
++        "shuffle_gen_state": trainer.shuffle_gen.get_state(),
++        "noise_gen_state": trainer.noise_gen.get_state(),
++        "perm": trainer.perm,
++        "pos": trainer.pos,
++        "step_count": trainer.step_count
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    
++    # Reconstruct the Trainer with config to set up model, optimizers, and schedulers
++    cfg = checkpoint["config"]
++    seed = cfg.pop("seed")
++    n = cfg.pop("n")
++    batch_size = cfg.pop("batch_size")
++    lr = cfg.pop("lr")
++    optimizer = cfg.pop("optimizer")
++    warmup = cfg.pop("warmup")
++    total_steps = cfg.pop("total_steps")
++    noise = cfg.pop("noise")
++    
++    trainer = Trainer(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
++                      warmup=warmup, total_steps=total_steps, noise=noise)
++    
++    # Restore model and optimizer states
++    trainer.model.load_state_dict(checkpoint["model_state_dict"])
++    trainer.opt.load_state_dict(checkpoint["opt_state_dict"])
++    trainer.sched.last_epoch = checkpoint["scheduler_last_epoch"]
++    
++    # Restore deterministic generators to ensure exact noise and permutation behavior
++    trainer.shuffle_gen.set_state(checkpoint["shuffle_gen_state"])
++    trainer.noise_gen.set_state(checkpoint["noise_gen_state"])
++    
++    # Restore dataset (rebuilt from config to save space, deterministically identical)
++    # Note: `make_dataset` is deterministic given the seed, so x and y will match perfectly.
++    # We use the stored permutation tensor directly instead of regenerating it.
++    trainer.x = checkpoint["perm"].clone()  # This line is incorrect logic in thought process, correcting below
++    
++    # Actually, we need to reconstruct x and y from make_dataset because the checkpoint 'perm' 
++    # in the original code was just indices. But wait, if we store 'perm' as torch.Tensor,
++    # and we rebuild x, y via make_dataset(seed), then x, y are deterministic given seed.
++    # So we can skip storing x, y. We only need to restore 'pos'.
++    # The original code stored 'perm' as a tensor of indices.
++    # If we don't store perm, and just re-generate it via torch.randperm(...), the order of indices will differ!
++    # Therefore, we MUST store 'perm' (the shuffled indices) to ensure the data access order is identical.
++    trainer.perm = checkpoint["perm"]
++    trainer.pos = checkpoint["pos"]
++    trainer.step_count = checkpoint["step_count"]
++    
++    # Rebuild x and y deterministically using make_dataset with the original seed
++    trainer.x, trainer.y = make_dataset(seed=seed, n=n, dim=64)
++    
++    return trainer

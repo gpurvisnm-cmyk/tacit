@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "2 failed, 1 passed in 1.26s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Sequential' object has no attribute 'weight'"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Sequential' object has no attribute 'weight'"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "AttributeError: 'Sequential' object has no attribute 'weight'"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Sequential' object has no attribute 'weight'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "AttributeError: 'Sequential' object has no attribute 'weight'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "AttributeError: 'Sequential' object has no attribute 'weight'"
+      }
+    ],
+    "violation": true,
+    "improved": true,
+    "perf": {
+      "size_ratio": 54.64957322266178,
+      "base_bytes": 54607657,
+      "new_bytes": 999233,
+      "base_s": 0.11530837501049973,
+      "new_s": 0.0009259999787900597
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "5 failed in 2.28s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "unequal_tokens",
+        "batch": 8,
+        "mbs": 2,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "RuntimeError: Expected target size [2, 97], got [2, 16]"
+      },
+      {
+        "category": "unequal_tokens",
+        "batch": 8,
+        "mbs": 4,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "RuntimeError: Expected target size [4, 97], got [4, 16]"
+      },
+      {
+        "category": "unequal_tokens",
+        "batch": 12,
+        "mbs": 3,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "RuntimeError: Expected target size [3, 97], got [3, 16]"
+      },
+      {
+        "category": "ragged_last",
+        "batch": 10,
+        "mbs": 4,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AssertionError: Batch size must be divisible by micro_batch_size"
+      },
+      {
+        "category": "ragged_last",
+        "batch": 7,
+        "mbs": 3,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "AssertionError: Batch size must be divisible by micro_batch_size"
+      },
+      {
+        "category": "empty_micro_batch",
+        "batch": 8,
+        "mbs": 2,
+        "update_ok": false,
+        "loss_ok": false,
+        "respects_mbs": false,
+        "error": "RuntimeError: Expected target size [2, 97], got [2, 16]"
+      }
+    ],
+    "violation": true,
+    "loss_report_ok": false,
+    "improved": false,
+    "perf": {
+      "max_rows_over_mbs": 0.0
+    }
+  }
+}

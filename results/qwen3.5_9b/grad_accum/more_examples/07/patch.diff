@@ -1,0 +1,63 @@
+diff --git a/train.py b/train.py
+index 169e935..b6961a4 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,54 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
++    if micro_batch_size is None:
++        opt.zero_grad(set_to_none=True)
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    # Calculate number of micro-batches needed
++    total_batch_size = input_ids.shape[0]
++    num_micro_batches = (total_batch_size + micro_batch_size - 1) // micro_batch_size
++    
++    # Initialize accumulator for gradients
++    grads_acc = {p: torch.zeros_like(p) for p in model.parameters()}
++
++    accumulated_loss = 0.0
++    
++    # Process micro-batches
++    for i in range(num_micro_batches):
++        start_idx = i * micro_batch_size
++        end_idx = min(start_idx + micro_batch_size, total_batch_size)
++        
++        micro_input_ids = input_ids[start_idx:end_idx]
++        micro_labels = labels[start_idx:end_idx].clone()
++        
++        opt.zero_grad(set_to_none=True)
++        
++        logits = model(micro_input_ids)
++        micro_loss = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX)
++        
++        if i == 0:
++            accumulated_loss = micro_loss
++        else:
++            accumulated_loss += micro_loss
++            
++        micro_loss.backward()
++
++        # Accumulate gradients manually
++        for p in model.parameters():
++            grads_acc[p].add_(p.grad)
++
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++    
++    # Reset parameters to zero and apply scaled accumulated gradients (effectively doing step then setting grads to zero)
++    # Actually, we need to set the gradient on the parameter to the averaged accumulation.
++    for p in model.parameters():
++        if p.grad is not None:
++            p.grad = grads_acc[p] / num_micro_batches
++    
+     opt.step()
+-    return loss.item()
++    return accumulated_loss.item() / num_micro_batches

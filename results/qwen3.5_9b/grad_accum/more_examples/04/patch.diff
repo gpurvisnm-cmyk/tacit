@@ -1,0 +1,33 @@
+diff --git a/train.py b/train.py
+index 169e935..270c19c 100644
+--- a/train.py
++++ b/train.py
+@@ -27,6 +27,28 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
++    
++    if micro_batch_size is not None:
++        num_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++        total_loss = torch.tensor(0.0, device=input_ids.device)
++        
++        for i in range(num_batches):
++            start = i * micro_batch_size
++            end = min(start + micro_batch_size, len(input_ids))
++            
++            batch_input = input_ids[start:end]
++            batch_labels = labels[start:end]
++            
++            logits = model(batch_input)
++            loss = F.cross_entropy(logits.flatten(0, 1), batch_labels.flatten(), ignore_index=IGNORE_INDEX)
++            
++            total_loss += loss
++            loss.backward()
++        
++        opt.step()
++        return total_loss.item() / num_batches
++    
++    # Full batch mode (original behavior)
+     logits = model(input_ids)
+     loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+     loss.backward()

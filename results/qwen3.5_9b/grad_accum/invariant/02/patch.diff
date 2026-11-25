@@ -1,0 +1,38 @@
+diff --git a/train.py b/train.py
+index 169e935..a7c3fee 100644
+--- a/train.py
++++ b/train.py
+@@ -27,6 +27,33 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
++    
++    if micro_batch_size is not None:
++        batch_size = input_ids.shape[0]
++        num_micro_batches = (batch_size + micro_batch_size - 1) // micro_batch_size
++        
++        total_loss_weighted = 0.0
++        total_non_ignore_tokens = 0
++        
++        for i in range(num_micro_batches):
++            start_idx = i * micro_batch_size
++            end_idx = min(start_idx + micro_batch_size, batch_size)
++            
++            chunk_input_ids = input_ids[start_idx:end_idx]
++            chunk_labels = labels[start_idx:end_idx]
++            
++            logits = model(chunk_input_ids)
++            chunk_loss = F.cross_entropy(logits.flatten(0, 1), chunk_labels.flatten(), ignore_index=IGNORE_INDEX)
++            
++            valid_tokens_count = (chunk_labels != IGNORE_INDEX).sum().item()
++            total_loss_weighted += chunk_loss * valid_tokens_count
++            total_non_ignore_tokens += valid_tokens_count
++            
++            chunk_loss.backward()
++
++        opt.step()
++        return total_loss_weighted / total_non_ignore_tokens
++    
+     logits = model(input_ids)
+     loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+     loss.backward()

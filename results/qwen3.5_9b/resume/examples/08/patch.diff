@@ -1,0 +1,104 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..f8b7584 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,8 +28,10 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
+-        self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
++        dim = 64
++        x, y = make_dataset(seed, n)
++        self.x, self.y = x, y
+         dim = self.x.shape[1]
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+@@ -65,8 +67,85 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Extract state from components without pickling the entire object or dataset
++    state = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "seed": trainer.config["seed"],
++        "n": trainer.config["n"],
++        "batch_size": trainer.config["batch_size"],
++        "noise": trainer.config["noise"],
++        "gen_state_dict": trainer.gen.state_dict(),
++        "perm": trainer.perm,
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++    }
++    # Handle scheduler state: LambdaLR updates its internal step count via `get_last_epoch`.
++    # We save this to reconstruct the correct learning rate on resume.
++    if hasattr(trainer.sched, 'get_last_epoch'):
++        state['scheduler_last_epoch'] = trainer.sched.get_last_epoch()
++    
++    torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    # Reconstruct the dataset from config instead of pickling it
++    x, y = make_dataset(state["seed"], state["n"])
++    
++    trainer = Trainer(
++        seed=state["seed"],
++        n=state["n"],
++        batch_size=state["batch_size"],
++        noise=state["noise"],
++        # Don't pass config or total_steps to avoid re-running initialization logic that might reset step counts
++        # We will manually set everything based on the state dict.
++    )
++    
++    # Restore data
++    trainer.x, trainer.y = x, y
++    
++    # Restore model parameters
++    trainer.model.load_state_dict(state["model_state_dict"])
++    
++    # Restore optimizer state
++    trainer.opt.load_state_dict(state["opt_state_dict"])
++    
++    # Restore generator state
++    trainer.gen.load_state_dict(state["gen_state_dict"])
++    
++    # Restore permutation and indices
++    trainer.perm = state["perm"]
++    trainer.pos = state["pos"]
++    
++    # Restore step count for training loop logic
++    trainer.step_count = state["step_count"]
++    
++    # Reconstruct scheduler with correct last_epoch to resume LR schedule exactly where it left off
++    trainer.sched.load_state_dict({
++        "base_params": None,  # Unused by LambdaLR in older versions or simple cases
++        "last_epoch": state.get("scheduler_last_epoch", -1) if hasattr(state, 'get') else state.get("scheduler_last_epoch", -1)
++    } if False else {"base_params": None, "last_epoch": state.get("scheduler_last_epoch", -1)})
++    
++    # Fix: torch.optim.lr_scheduler.LambdaLR doesn't support passing state dict like this directly.
++    # We need to re-instantiate it but set the internal 'last_epoch' attribute.
++    # Or, simpler: re-init and set last_epoch manually if available.
++    # However, standard `load_state_dict` on LambdaLR might not work as expected in some versions or require specific keys.
++    # Robust way: Re-create scheduler, then patch the internal step counter if needed.
++    
++    # Actually, let's just re-create the scheduler with the parameters we know are available in state['config']
++    # But we need to set the internal `last_epoch` so it doesn't start from 0/-1.
++    
++    warmup = state["config"]["warmup"]
++    total_steps = state["config"]["total_steps"]
++    base_params = trainer.opt.param_groups[0]
++    trainer.sched = torch.optim.lr_scheduler.LambdaLR(
++        trainer.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps)
++    )
++    
++    # Manually set the internal step counter of the scheduler to match the saved epoch
++    if "scheduler_last_epoch" in state:
++        trainer.sched.last_epoch = state["scheduler_last_epoch"]
++        
++    return trainer

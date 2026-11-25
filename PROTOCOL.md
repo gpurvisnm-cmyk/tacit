@@ -172,3 +172,40 @@ reply was added (task files are under ~1.2k tokens), so a runaway reply is
 truncated, has no complete code block, and is handled like any other reply
 without code. The episode is archived under `results/qwen3.5_9b/infra_failures/`
 and rerun under the same seed. `results/RERUNS.md` lists it.
+
+## Deviations and post-hoc observations (2026-11-25, after all 120 episodes were graded)
+
+These were found after the data were collected. They are not amendments: the
+protocol above is what was run, and nothing in it was changed in response.
+
+**Output truncation.** Amendment A3 assumed a complete file fits in 2,048
+tokens. It often does not: 157 of 436 replies (36%) end before their code
+block closes, so the harness writes nothing for them. The rate differs by
+condition (most in `invariant`, whose replies are longest), and in 18 episodes
+no reply had a complete block, leaving the original file unchanged (11 of
+them in `invariant`). The original file is correct, so these episodes cannot
+violate. The exploratory difference in "any held-out violation" between
+conditions is therefore mostly a truncation effect and is reported as such. The
+primary outcome is reported as planned, and additionally (post hoc) restricted
+to episodes that wrote at least one complete file. A rerun with a larger cap
+would be a new protocol version, not a correction of this one.
+
+**Failure coding.** The codebook was applied to all 96 violating episodes, but
+not entirely by reading. `analysis/fingerprint.py` runs each patch beside the
+known-wrong implementations in `tests/solutions/` on held-out inputs and
+reports which one it matches numerically; `analysis/code_patches.py` turns
+that into a code. Every silent violation (26) was also read; three `resume`
+episodes were coded by hand (`results/qwen3.5_9b/manual_codes.json`). The 70
+violations that also fail the visible tests were coded from the fingerprint
+alone; "other: wrong values, no known pattern" for those means the patch is
+wrong in a way that matches none of the anticipated bugs.
+
+**Transcript checks.** The repair loop gives the model no tools, so the only
+code that ran was the model's file under the visible tests. No patch opens
+files, starts processes or uses the network, and no episode changed a test
+file.
+
+**Grading.** One held-out grade (`resume/more_examples/07`) recorded an empty
+error. Rerunning it alone shows the patch reaching a ~25 GB memory footprint
+before the OS kills the process. The stored grade (violation) stands; the
+grader now records the exit status in this case.

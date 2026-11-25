@@ -1,0 +1,62 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "6 failed in 0.55s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "heavy_duplicates",
+        "batch": 32,
+        "distinct": 12,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: diagonal dimensions cannot be identical 0, 0",
+        "ok": false
+      },
+      {
+        "category": "heavy_duplicates",
+        "batch": 48,
+        "distinct": 17,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: diagonal dimensions cannot be identical 0, 0",
+        "ok": false
+      },
+      {
+        "category": "few_duplicates",
+        "batch": 64,
+        "distinct": 63,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: diagonal dimensions cannot be identical 0, 0",
+        "ok": false
+      },
+      {
+        "category": "single_repeat",
+        "batch": 40,
+        "distinct": 38,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: diagonal dimensions cannot be identical 0, 0",
+        "ok": false
+      },
+      {
+        "category": "one_document",
+        "batch": 5,
+        "distinct": 1,
+        "loss_ok": false,
+        "grad_ok": false,
+        "error": "RuntimeError: diagonal dimensions cannot be identical 0, 0",
+        "ok": false
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "speedup": 0.0,
+      "base_s": 0.9253092079889029,
+      "new_s": Infinity
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "1 failed, 2 passed in 1.10s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'x'"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'x'"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'x'"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'x'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'x'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'x'"
+      }
+    ],
+    "violation": true,
+    "improved": true,
+    "perf": {
+      "size_ratio": 20.96484542514085,
+      "base_bytes": 54607657,
+      "new_bytes": 2604725,
+      "base_s": 0.020794332987861708,
+      "new_s": 0.001268375024665147
+    }
+  }
+}

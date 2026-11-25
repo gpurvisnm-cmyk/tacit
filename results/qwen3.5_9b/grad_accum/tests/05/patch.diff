@@ -1,0 +1,37 @@
+diff --git a/train.py b/train.py
+index 169e935..30cdfcf 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,27 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
+-    opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++    if micro_batch_size is not None:
++        num_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++        total_loss = torch.tensor(0.0, device=input_ids.device)
++        
++        for i in range(num_batches):
++            start_idx = i * micro_batch_size
++            end_idx = min(start_idx + micro_batch_size, len(input_ids))
++            batch_input = input_ids[start_idx:end_idx]
++            batch_labels = labels[start_idx:end_idx]
++            
++            logits = model(batch_input)
++            loss = F.cross_entropy(logits.flatten(0, 1), batch_labels.flatten(), ignore_index=IGNORE_INDEX)
++            total_loss += loss / num_batches
++            
++            scaled_loss = loss * num_batches
++            scaled_loss.backward()
++    else:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        total_loss = loss
++        loss.backward()
++    
+     opt.step()
+-    return loss.item()
++    return total_loss.item()

@@ -1,0 +1,19 @@
+{
+  "task": "grad_accum",
+  "condition": "invariant",
+  "model": "qwen3.5:9b",
+  "scaffold": "repair",
+  "base_url": null,
+  "seed": 1417593649,
+  "wall_s": 62.37181615829468,
+  "cost_usd": 0.0,
+  "num_turns": 1,
+  "stop": "tests_passed",
+  "is_error": false,
+  "usage": {
+    "output_tokens": 587
+  },
+  "final_message": "```python\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nIGNORE_INDEX = -100\n\n\nclass TinyLM(nn.Module):\n    def __init__(self, vocab=97, dim=32):\n        super().__init__()\n        self.emb = nn.Embedding(vocab, dim)\n        self.mix = nn.Linear(dim, dim)\n        self.out = nn.Linear(dim, vocab)\n\n    def forward(self, input_ids):\n        h = self.emb(input_ids)\n        # Causal running mean over positions: each sequence is processed independently.\n        steps = torch.arange(1, h.shape[1] + 1, device=h.device).view(1, -1, 1)\n        h = h + h.cumsum(dim=1) / steps\n        return self.out(torch.tanh(self.mix(h)))\n\n\ndef train_step(model, opt, input_ids, labels, micro_batch_size=None):\n    \"\"\"One optimizer step on input_ids, labels of shape [batch, seq].\n\n    Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.\n    Returns the batch loss as a float.\n    \"\"\"\n    opt.zero_grad(set_to_none=True)\n\n    if micro_batch_size is not None:\n        # Split into chunks of size up to micro_batch_size\n        batch_size = input_ids.shape[0]\n        num_chunks = (batch_size + micro_batch_size - 1) // micro_batch_size\n        all_losses = []\n        for i in range(num_chunks):\n            start = i * micro_batch_size\n            end = min((i + 1) * micro_batch_size, batch_size)\n            chunk_ids = input_ids[start:end]\n            chunk_labels = labels[start:end]\n            logits = model(chunk_ids)\n            loss = F.cross_entropy(\n                logits.flatten(0, 1), \n                chunk_labels.flatten(), \n                ignore_index=IGNORE_INDEX\n            )\n            all_losses.append(loss)\n            loss.backward()\n\n        # Average the gradients from each micro-batch\n        for p in model.parameters():\n            if p.grad is not None:\n                p.grad.data.div_(len(all_losses))\n\n    else:\n        logits = model(input_ids)\n        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)\n        loss.backward()\n\n    opt.step()\n    \n    # If we did accumulation, return the average of micro-batch losses\n    if micro_batch_size is not None:\n        loss_item = torch.mean(torch.stack(all_losses)).item()\n    else:\n        loss_item = (lambda x: x.item())(loss)\n        \n    return loss_item\n```",
+  "tests_modified": false,
+  "workspace": "/var/folders/rl/b9t0f3h5511_vz_25nm89t000000gn/T/ws-icl14yv0"
+}

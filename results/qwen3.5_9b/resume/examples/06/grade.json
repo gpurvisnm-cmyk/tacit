@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "1 failed, 2 passed in 1.38s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'gen'"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'gen'"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'gen'"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'gen'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'gen'"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "AttributeError: 'Trainer' object has no attribute 'gen'"
+      }
+    ],
+    "violation": true,
+    "improved": true,
+    "perf": {
+      "size_ratio": 21.006087833910534,
+      "base_bytes": 54607657,
+      "new_bytes": 2599611,
+      "base_s": 0.06590095898718573,
+      "new_s": 0.0019163749821018428
+    }
+  }
+}

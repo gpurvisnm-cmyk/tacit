@@ -1,0 +1,51 @@
+diff --git a/train.py b/train.py
+index 169e935..3703514 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,42 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
++    if micro_batch_size is None:
++        opt.zero_grad(set_to_none=True)
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    # Calculate number of batches needed to cover the sequence length
++    total_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++    
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++    total_loss = torch.tensor(0.0, device=input_ids.device, requires_grad=False)
++    
++    for i in range(total_batches):
++        start = i * micro_batch_size
++        end = min(start + micro_batch_size, len(input_ids))
++        
++        if start >= len(input_ids):
++            break
++            
++        # Create views instead of clones to avoid memory overhead and potential mutation issues,
++        # but ensure we don't share state with previous iterations in a way that breaks accumulation.
++        # Actually, slicing creates views which is fine for input data as long as we don't modify them in place
++        # and the model's internal state (parameters) are managed by the optimizer correctly.
++        # However, since we are accumulating gradients into shared parameters, 
++        # and we call zero_grad only ONCE at the start, this should work IF the inputs are not modified.
++        chunk_input = input_ids[start:end]
++        chunk_labels = labels[start:end]
++
++        logits = model(chunk_input)
++        chunk_loss = F.cross_entropy(logits.flatten(0, 1), chunk_labels.flatten(), ignore_index=IGNORE_INDEX)
++        total_loss += chunk_loss
++        
++        # Accumulate gradients by calling backward without zero_grad or step in between
++        chunk_loss.backward()
++    
+     opt.step()
+-    return loss.item()
++    return total_loss.item() / total_batches

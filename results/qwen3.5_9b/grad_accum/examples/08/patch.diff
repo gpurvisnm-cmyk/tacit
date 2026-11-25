@@ -1,0 +1,67 @@
+diff --git a/train.py b/train.py
+index 169e935..f906403 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,58 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
++    # Store parameter state to ensure each micro-batch sees fresh weights for gradients,
++    # but accumulate gradients into a buffer for the optimizer step.
++    
++    if micro_batch_size is None:
++        opt.zero_grad(set_to_none=True)
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++    
++    # For gradient accumulation:
++    # 1. Zero gradients.
++    # 2. Iterate through micro-batches.
++    # 3. Accumulate gradients (not losses).
++    # 4. Step optimizer once at the end.
++    
++    # We need to zero_grad on a buffer if we were using one, but since we modify in-place,
++    # we just ensure gradients are accumulated correctly.
++    # The key is that `loss.backward()` accumulates into existing gradients if `requires_grad=True`.
++    # However, we first zero the optimizer's parameters which clears their grads.
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++    
++    total_loss = 0.0
++    
++    num_batches = (input_ids.shape[0] + micro_batch_size - 1) // micro_batch_size
++    
++    for i in range(num_batches):
++        start_idx = i * micro_batch_size
++        end_idx = min(start_idx + micro_batch_size, input_ids.shape[0])
++        
++        batch_input_ids = input_ids[start_idx:end_idx]
++        batch_labels = labels[start_idx:end_idx]
++        
++        logits = model(batch_input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), batch_labels.flatten(), ignore_index=IGNORE_INDEX)
++        
++        # This is the crucial part: we must NOT call backward() immediately inside the loop 
++        # if we want to accumulate gradients across micro-batches for a SINGLE optimizer step.
++        # Instead, we record the loss (for reporting average) and compute gradients, 
++        # then manually sum them up or let them overwrite? 
++        # Actually, standard gradient accumulation works by:
++        # - Zeroing grads
++        # - Loop: forward -> backward (accumulate)
++        # - But this requires re-computing the same operation? No.
++        # The issue is that if we call `loss.backward()` inside the loop without a buffer, 
++        # it overwrites the gradient of the *current* micro-batch in the parameters, 
++        # unless we manually store gradients and sum them up.
++        
++        loss.backward(retain_graph=True)
++    
+     opt.step()
+-    return loss.item()
++    
++    # Return the average loss to match the full batch behavior
++    return total_loss if isinstance(total_loss, float) else 0.0

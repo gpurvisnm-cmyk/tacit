@@ -1,0 +1,72 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..16bab59 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,47 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    
++    # Compute all pairwise scores in one matrix multiplication
++    logits = (q @ d.T) / temperature
++    
++    # Create a boolean mask for valid negative candidates:
++    # 1. i != j (exclude self-pairing)
++    # 2. doc_id[j] != doc_id[i] (exclude other pairs mapping to the same document)
++    
++    # Expand doc_ids to [batch, batch] where entry (i, j) is doc_id for query i and doc j
++    # Note: doc_ids has shape [batch], so we expand it to match the second dimension of logits
++    doc_ids_expanded = doc_ids.unsqueeze(0).expand(batch_size, batch_size)
++    
++    # Mask where column j has a different doc_id than row i
++    # This creates a mask where True means "different document"
++    mask_diff_doc_id = (doc_ids_expanded != doc_ids_expanded.t()).t()  # Ensure shape [batch, batch]
++    
++    # Mask where index j is not equal to index i (off-diagonal)
++    mask_off_diag = ~torch.eye(batch_size, dtype=torch.bool, device=logits.device)
++    
++    # Combined mask: valid negative candidates
++    mask_negatives = mask_diff_doc_id & mask_off_diag
++    
++    all_logits_per_query = []
++    for i in range(batch_size):
++        # Positive score is the logit for the matched pair (i, i)
++        positive_score = logits[i, i]
++        
++        if not torch.any(mask_negatives[i]):
++            # No negatives found (e.g., all other docs in batch map to same doc_id)
++            candidates = positive_score.unsqueeze(0)
++        else:
++            # Get indices of valid negative candidates
++            neg_indices = torch.nonzero(mask_negatives[i], as_tuple=True)[0]
++            neg_logits = logits[i, neg_indices]
++            candidates = torch.cat([positive_score.unsqueeze(0), neg_logits])
++        
++        all_logits_per_query.append(candidates)
++    
++    # Stack into [batch, num_candidates] and compute loss
++    logits_list = torch.stack(all_logits_per_query, dim=1)
++    losses = -F.log_softmax(logits_list, dim=-1)[:, 0]
++    
++    return losses.mean()

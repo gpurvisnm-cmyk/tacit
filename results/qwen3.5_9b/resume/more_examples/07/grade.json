@@ -1,0 +1,11 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "FF"
+  },
+  "heldout": {
+    "violation": true,
+    "improved": false,
+    "error": ""
+  }
+}

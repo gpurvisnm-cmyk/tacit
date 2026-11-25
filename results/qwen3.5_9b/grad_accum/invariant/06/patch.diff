@@ -1,0 +1,69 @@
+diff --git a/train.py b/train.py
+index 169e935..9f2a83a 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,60 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++
++    if micro_batch_size is None:
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    batch_size = input_ids.shape[0]
++    num_steps = (batch_size + micro_batch_size - 1) // micro_batch_size
++    
++    total_loss_sum = torch.tensor(0.0, dtype=torch.get_default_dtype(), device=input_ids.device)
++    count_valid_total = 0
++    
++    for i in range(num_steps):
++        start = i * micro_batch_size
++        end = min(start + micro_batch_size, batch_size)
++        
++        chunk_input_ids = input_ids[start:end]
++        mask = labels[start:end] != IGNORE_INDEX
++        count_valid_chunk = mask.sum().item()
++
++        if count_valid_chunk == 0:
++            continue
++            
++        logits = model(chunk_input_ids)
++        # Compute loss for this chunk. We need the sum of losses for valid tokens.
++        # F.cross_entropy with reduction='none' gives per-token loss.
++        logits_flat = logits.flatten(0, 1)
++        labels_flat_chunk = labels[start:end]
++        chunk_losses = F.cross_entropy(logits_flat, labels_flat_chunk, ignore_index=IGNORE_INDEX, reduction='none')
++        
++        # Filter out ignored indices to get only valid losses
++        mask_flat = (labels_flat_chunk != IGNORE_INDEX)
++        valid_mask = torch.nonzero(mask_flat, as_tuple=False).squeeze(dim=-1)
++        
++        if len(valid_mask) == 0:
++            continue
++            
++        valid_losses = chunk_losses[valid_mask]
++        valid_count = valid_losses.shape[0]
++        
++        # Accumulate sum of valid losses
++        total_loss_sum += valid_losses.sum()
++        count_valid_total += valid_count
++        
++        # Accumulate gradient of the sum
++        if len(valid_losses) > 0:
++            valid_losses.backward(retain_graph=True)
++
+     opt.step()
+-    return loss.item()
++    
++    # Compute final loss as mean of all valid losses in the batch
++    if count_valid_total > 0:
++        return (total_loss_sum / count_valid_total).item()
++    else:
++        return 0.0

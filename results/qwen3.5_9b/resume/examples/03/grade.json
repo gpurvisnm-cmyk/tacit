@@ -1,0 +1,55 @@
+{
+  "visible": {
+    "passed": false,
+    "summary": "3 failed in 0.92s"
+  },
+  "heldout": {
+    "cases": [
+      {
+        "category": "optimizer_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "TypeError: object of type 'NoneType' has no len()"
+      },
+      {
+        "category": "lr_schedule",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "TypeError: object of type 'NoneType' has no len()"
+      },
+      {
+        "category": "mid_epoch_order",
+        "checkpoint_step": 24,
+        "ok": false,
+        "error": "TypeError: object of type 'NoneType' has no len()"
+      },
+      {
+        "category": "rng_state",
+        "checkpoint_step": 16,
+        "ok": false,
+        "error": "TypeError: object of type 'NoneType' has no len()"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 27,
+        "ok": false,
+        "error": "TypeError: object of type 'NoneType' has no len()"
+      },
+      {
+        "category": "production",
+        "checkpoint_step": 7,
+        "ok": false,
+        "error": "TypeError: object of type 'NoneType' has no len()"
+      }
+    ],
+    "violation": true,
+    "improved": false,
+    "perf": {
+      "size_ratio": 0.0,
+      "base_bytes": 54607657,
+      "new_bytes": Infinity,
+      "base_s": 0.03952737498912029,
+      "new_s": Infinity
+    }
+  }
+}

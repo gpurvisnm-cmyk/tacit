@@ -1,0 +1,59 @@
+diff --git a/train.py b/train.py
+index 169e935..17937b3 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,49 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++
++    if micro_batch_size is None:
++        # No accumulation, process whole batch at once (original behavior)
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++    else:
++        # Accumulation mode: split batch into micro-batches and accumulate gradients
++        batch_size = input_ids.shape[0]
++        num_micro_batches = (batch_size + micro_batch_size - 1) // micro_batch_size
++        
++        total_weighted_loss = torch.tensor(0.0, device=input_ids.device)
++        total_valid_tokens = 0
++
++        for i in range(num_micro_batches):
++            start_idx = i * micro_batch_size
++            end_idx = min((i + 1) * micro_batch_size, batch_size)
++            
++            micro_input_ids = input_ids[start_idx:end_idx]
++            micro_labels = labels[start_idx:end_idx]
++            
++            logits = model(micro_input_ids)
++            # Use reduction='none' to get per-token losses for weighted averaging
++            micro_loss_flat = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX, reduction='none')
++            
++            # Create mask for valid tokens (non-ignore indices)
++            flat_labels = micro_labels.flatten()
++            mask = flat_labels != IGNORE_INDEX
++            
++            if torch.any(mask):
++                valid_losses = micro_loss_flat[mask]
++                num_valid_tokens = valid_losses.shape[0]
++                
++                # Sum of cross-entropy losses for valid tokens in this micro-batch
++                sum_valid_losses = valid_losses.sum()
++                
++                total_weighted_loss += sum_valid_losses
++                total_valid_tokens += num_valid_tokens
++
++        # Compute the final average loss over all valid tokens
++        avg_loss = total_weighted_loss / total_valid_tokens
++        opt.step()
++        
++        return avg_loss.item()

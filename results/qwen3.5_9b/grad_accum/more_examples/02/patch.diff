@@ -1,0 +1,59 @@
+diff --git a/train.py b/train.py
+index 169e935..2b2b22f 100644
+--- a/train.py
++++ b/train.py
+@@ -27,8 +27,49 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Returns the batch loss as a float.
+     """
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++    
++    if micro_batch_size is not None:
++        # Calculate number of micro-batches needed
++        total_samples = len(input_ids)
++        num_batches = (total_samples + micro_batch_size - 1) // micro_batch_size
++        
++        accumulated_loss_sum = torch.tensor(0.0, device=input_ids.device)
++        total_valid_count = 0
++        
++        for i in range(num_batches):
++            start_idx = i * micro_batch_size
++            end_idx = min(start_idx + micro_batch_size, total_samples)
++            
++            micro_input_ids = input_ids[start_idx:end_idx]
++            micro_labels = labels[start_idx:end_idx]
++            
++            logits = model(micro_input_ids)
++            # Compute loss for this micro-batch. This returns the MEAN over VALID labels in this chunk.
++            micro_loss = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX)
++            
++            # Count valid tokens in this micro-batch to weight the loss contribution correctly.
++            valid_mask = (micro_labels != IGNORE_INDEX)
++            num_valid_micro = valid_mask.sum().item()
++            
++            # To reconstruct the global mean correctly from chunked means:
++            # Global Mean = Sum(Chunk_Mean_i * Chunk_Weight_i) / Total_Count
++            # where Chunk_Weight_i is proportional to the number of valid tokens in that chunk.
++            accumulated_loss_sum += micro_loss * num_valid_micro
++            total_valid_count += num_valid_micro
++            
++            # Perform backward pass for this chunk to accumulate gradients.
++            micro_loss.backward()
++        
++        # Compute the final averaged loss over all valid tokens in the full batch.
++        final_loss = accumulated_loss_sum / total_valid_count
++        
++        opt.step()
++        return final_loss.item()
++    
++    else:
++        # Original behavior: run on full batch
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

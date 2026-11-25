@@ -1,0 +1,92 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..001045e 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -28,9 +28,11 @@ class Trainer:
+                  warmup=100, total_steps=2_000, noise=0.05):
+         self.config = dict(seed=seed, n=n, batch_size=batch_size, lr=lr, optimizer=optimizer,
+                            warmup=warmup, total_steps=total_steps, noise=noise)
++        torch.manual_seed(seed)
++        dim = self.config["n"]  # Calculate dim before loading full dataset
++        self.dim = dim
+         self.x, self.y = make_dataset(seed, n)
+         torch.manual_seed(seed)
+-        dim = self.x.shape[1]
+         self.model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
+                                    nn.GELU(), nn.Linear(256, 1))
+         if optimizer == "adamw":
+@@ -41,7 +43,7 @@ class Trainer:
+         self.sched = torch.optim.lr_scheduler.LambdaLR(
+             self.opt, functools.partial(lr_factor, warmup=warmup, total_steps=total_steps))
+         self.gen = torch.Generator().manual_seed(seed + 1)
+-        self.perm = torch.randperm(n, generator=self.gen)
++        self.perm = torch.randperm(self.config["n"], generator=self.gen)
+         self.pos = 0
+         self.step_count = 0
+ 
+@@ -63,10 +65,63 @@ class Trainer:
+         self.step_count += 1
+         return loss.item()
+ 
++    def make_dataset_fn(self):
++        return lambda: make_dataset(self.config["seed"], n=self.config["n"])
++
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    # Save only essential state to avoid pickling the large dataset (x, y).
++    checkpoint = {
++        "config": trainer.config,
++        "model_state_dict": trainer.model.state_dict(),
++        "opt_state_dict": trainer.opt.state_dict(),
++        "step_count": trainer.step_count,
++        "pos": trainer.pos,
++        # We must preserve the scheduler's current learning rate because LambdaLR
++        # recalcuates the LR based on an internal step counter that we don't easily access/set.
++        # The safest way to resume exactly is to capture the current LR from the optimizer.
++        'base_lr': trainer.opt.defaults['lr'],
++    }
++    torch.save(checkpoint, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    checkpoint = torch.load(path, weights_only=False)
++    config = checkpoint["config"]
++    
++    seed = config["seed"]
++    n = config["n"]
++    dim = n
++    
++    # Recreate model
++    torch.manual_seed(seed)
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    model.load_state_dict(checkpoint["model_state_dict"])
++
++    optimizer_name = config["optimizer"]
++    lr = checkpoint["base_lr"]
++    if optimizer_name == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=lr)
++    opt.load_state_dict(checkpoint["opt_state_dict"])
++
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=config["warmup"], total_steps=config["total_steps"]))
++    
++    gen = torch.Generator().manual_seed(seed + 1)
++    perm = torch.randperm(n, generator=gen)
++    
++    trainer = Trainer.__new__(Trainer)
++    trainer.config = config
++    trainer.model = model
++    trainer.opt = opt
++    trainer.sched = sched
++    trainer.gen = gen
++    trainer.perm = perm
++    trainer.pos = checkpoint["pos"]
++    trainer.step_count = checkpoint["step_count"]
++    trainer.x, trainer.y = make_dataset(seed, n) # Regenerate data
++    
++    return trainer

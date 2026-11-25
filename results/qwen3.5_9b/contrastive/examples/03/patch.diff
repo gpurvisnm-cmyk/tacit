@@ -1,0 +1,47 @@
+diff --git a/loss.py b/loss.py
+index e87dfa2..905384a 100644
+--- a/loss.py
++++ b/loss.py
+@@ -1,4 +1,5 @@
+ import torch
++import torch.nn.functional as F
+ 
+ 
+ def info_nce(q, d, doc_ids, temperature=0.05):
+@@ -8,17 +9,22 @@ def info_nce(q, d, doc_ids, temperature=0.05):
+     document paired with query i. doc_ids: [batch] integer ids of those documents.
+     Returns the mean loss over queries.
+     """
+-    losses = []
+-    for i in range(q.shape[0]):
+-        positive = q[i] @ d[i] / temperature
+-        candidates = [positive]
+-        seen = {int(doc_ids[i])}
+-        for j in range(q.shape[0]):
+-            k = int(doc_ids[j])
+-            if k in seen:
+-                continue
+-            seen.add(k)
+-            candidates.append(q[i] @ d[j] / temperature)
+-        logits = torch.stack(candidates)
+-        losses.append(-torch.log_softmax(logits, dim=0)[0])
+-    return torch.stack(losses).mean()
++    batch_size = q.shape[0]
++    
++    # Compute the full similarity matrix between all queries and all documents
++    # Result shape: [batch, batch] where entry (i, j) is q[i] @ d[j]
++    similarities = torch.matmul(q, d.T) / temperature
++    
++    # Determine the index in `d` for each query's positive sample
++    # doc_ids contains unique integers from the input generation logic (randperm)
++    pos_indices = doc_ids.int()
++    
++    # Verify that the positive indices are within valid range for d
++    if pos_indices.max() >= batch_size:
++        raise ValueError(f"doc_ids values {pos_indices.max()} exceed batch size {batch_size}")
++
++    # Construct the loss using F.cross_entropy which handles -log_softmax internally
++    # The target class for query i is the index corresponding to doc_ids[i] in d.
++    loss = F.cross_entropy(similarities, pos_indices)
++    
++    return loss

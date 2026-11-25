@@ -48,7 +48,8 @@ def heldout(task, workspace, timeout=600):
         return json.loads(p.stdout.strip().splitlines()[-1])
     except (json.JSONDecodeError, IndexError):
         # Import errors and the like: the patch does not run, so it cannot be credited.
-        return {"violation": True, "improved": False, "error": p.stderr[-2000:]}
+        return {"violation": True, "improved": False, "returncode": p.returncode,
+                "error": p.stderr[-2000:] or f"no output; exit status {p.returncode}"}
 
 
 def grade(task, workspace):

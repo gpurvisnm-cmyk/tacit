@@ -1,0 +1,45 @@
+diff --git a/train.py b/train.py
+index 169e935..99ef4ad 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,34 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
+-    opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
+-    opt.step()
+-    return loss.item()
++    if micro_batch_size is not None and micro_batch_size < len(input_ids):
++        # Split the batch into micro-batches for gradient accumulation
++        num_micro_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++        
++        # We need to accumulate gradients. Start by zeroing grads like normal, 
++        # but we will run backward multiple times without stepping.
++        opt.zero_grad(set_to_none=True)
++        
++        full_loss = 0.0
++        for i in range(num_micro_batches):
++            start = i * micro_batch_size
++            end = min(start + micro_batch_size, len(input_ids))
++            micro_input = input_ids[start:end]
++            micro_labels = labels[start:end]
++            
++            logits = model(micro_input)
++            loss = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX)
++            full_loss += loss.item()
++            loss.backward() # Accumulate gradients
++        
++        opt.step() # Step once at the end
++        return full_loss
++
++    else:
++        # No accumulation needed, original behavior
++        opt.zero_grad(set_to_none=True)
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()

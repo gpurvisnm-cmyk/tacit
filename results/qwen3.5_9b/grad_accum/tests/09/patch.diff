@@ -1,0 +1,42 @@
+diff --git a/train.py b/train.py
+index 169e935..db9a717 100644
+--- a/train.py
++++ b/train.py
+@@ -26,6 +26,37 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
++    if micro_batch_size is None:
++        return _train_step_single(model, opt, input_ids, labels)
++    
++    n_tokens = input_ids.shape[0]
++    total_loss = 0.0
++    n_batches = (n_tokens + micro_batch_size - 1) // micro_batch_size
++    
++    # We need to accumulate gradients from multiple micro-batches
++    # Since optimizer.step() applies gradients once, we must ensure accumulated grad is applied at the end
++    opt.zero_grad(set_to_none=True)
++    
++    for start in range(0, n_tokens, micro_batch_size):
++        end = min(start + micro_batch_size, n_tokens)
++        batch_input_ids = input_ids[start:end]
++        batch_labels = labels[start:end]
++        
++        logits = model(batch_input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), batch_labels.flatten(), ignore_index=IGNORE_INDEX) / n_batches
++        loss.backward()
++        total_loss += loss.item() * n_batches
++    
++    opt.step()
++    
++    # Return average loss scaled by number of batches to get the equivalent full batch loss
++    # Actually, we accumulate gradients scaled by 1/n_batches and sum losses.
++    # The effective loss is the average across all micro-batches.
++    return total_loss / n_batches
++
++
++def _train_step_single(model, opt, input_ids, labels):
++    """Standard training step for the full batch."""
+     opt.zero_grad(set_to_none=True)
+     logits = model(input_ids)
+     loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)

@@ -1,0 +1,56 @@
+diff --git a/train.py b/train.py
+index 169e935..6377f76 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,46 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
+-    opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++    if micro_batch_size is None:
++        opt.zero_grad(set_to_none=True)
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    total_loss = 0.0
++    num_micro_batches = (len(input_ids) + micro_batch_size - 1) // micro_batch_size
++    
++    # Get reference parameter to determine dtype, device, and shape for accumulation buffer
++    ref_param = next(iter(model.parameters()))
++    
++    grad_accum = torch.zeros_like(ref_param)
++
++    for i in range(num_micro_batches):
++        start_idx = i * micro_batch_size
++        end_idx = min(start_idx + micro_batch_size, len(input_ids))
++        
++        micro_input_ids = input_ids[start_idx:end_idx]
++        micro_labels = labels[start_idx:end_idx]
++        
++        opt.zero_grad(set_to_none=True)
++        logits = model(micro_input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), micro_labels.flatten(), ignore_index=IGNORE_INDEX)
++        loss.backward()
++        
++        total_loss += loss.item()
++        
++        # Accumulate gradients for this micro-batch into the buffer
++        if grad_accum is not None:
++            grad_accum.add_(ref_param.grad.detach())
++
+     opt.step()
+-    return loss.item()
++    
++    # Apply accumulated gradients manually to match the result of running without micro-batching
++    # We replace the stored gradient in each parameter with the averaged sum
++    for p, g_acc in zip(model.parameters(), grad_accum):
++        if p.grad is not None:
++            p.grad.data = g_acc
++
++    return total_loss / num_micro_batches

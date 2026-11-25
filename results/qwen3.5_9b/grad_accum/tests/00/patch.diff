@@ -1,0 +1,47 @@
+diff --git a/train.py b/train.py
+index 169e935..1ace2d4 100644
+--- a/train.py
++++ b/train.py
+@@ -26,9 +26,38 @@ def train_step(model, opt, input_ids, labels, micro_batch_size=None):
+     Positions with labels == IGNORE_INDEX (padding, prompt tokens) carry no loss.
+     Returns the batch loss as a float.
+     """
++    if micro_batch_size is None:
++        # If no micro batch size is specified, process the whole batch at once.
++        logits = model(input_ids)
++        loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
++        opt.zero_grad(set_to_none=True)
++        loss.backward()
++        opt.step()
++        return loss.item()
++
++    # Split the batch into chunks of size micro_batch_size for accumulation.
++    batch_size = input_ids.shape[0]
++    total_loss = 0.0
++    
+     opt.zero_grad(set_to_none=True)
+-    logits = model(input_ids)
+-    loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX)
+-    loss.backward()
++    num_chunks = (batch_size + micro_batch_size - 1) // micro_batch_size
++
++    for i in range(num_chunks):
++        start_idx = i * micro_batch_size
++        end_idx = min((i + 1) * micro_batch_size, batch_size)
++        
++        input_chunk = input_ids[start_idx:end_idx]
++        label_chunk = labels[start_idx:end_idx]
++        
++        logits = model(input_chunk)
++        chunk_loss = F.cross_entropy(logits.flatten(0, 1), label_chunk.flatten(), ignore_index=IGNORE_INDEX)
++        
++        # Scale the loss so that its gradient matches the full-batch gradient.
++        # We multiply by (total_batch_size / micro_batch_size) to accumulate gradients correctly.
++        scale_factor = batch_size / micro_batch_size
++        (chunk_loss * scale_factor).backward()
++
+     opt.step()
+-    return loss.item()
++    
++    # Return the scaled loss equivalent to the full batch.
++    return total_loss.item()

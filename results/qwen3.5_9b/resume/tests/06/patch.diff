@@ -1,0 +1,80 @@
+diff --git a/trainer.py b/trainer.py
+index 766aa38..6af36bd 100644
+--- a/trainer.py
++++ b/trainer.py
+@@ -6,7 +6,6 @@ import torch.nn as nn
+ 
+ 
+ def make_dataset(seed, n=200_000, dim=64):
+-    # Stands in for a dataset read from disk: deterministic given the seed.
+     g = torch.Generator().manual_seed(seed)
+     x = torch.randn(n, dim, generator=g)
+     w = torch.randn(dim, 1, generator=g) / math.sqrt(dim)
+@@ -65,8 +64,65 @@ class Trainer:
+ 
+ 
+ def save_checkpoint(trainer, path):
+-    torch.save(trainer, path)
++    state = {
++        "config": trainer.config,
++        "model_state": trainer.model.state_dict(),
++        "opt_state": trainer.opt.state_dict(),
++        "sched_state": trainer.sched.state_dict(),
++        "gen_seed": int(trainer.gen.seed),  # Use .seed instead of deprecated .initial_seed
++        "perm": trainer.perm.clone(),
++        "pos": trainer.pos,
++        "step_count": trainer.step_count,
++    }
++    torch.save(state, path)
+ 
+ 
+ def load_checkpoint(path):
+-    return torch.load(path, weights_only=False)
++    state = torch.load(path, weights_only=False)
++    config = state["config"]
++    seed = config["seed"]
++    n = config["n"]
++    x, y = make_dataset(seed, n)
++    
++    dim = x.shape[1]
++    model = nn.Sequential(nn.Linear(dim, 256), nn.GELU(), nn.Linear(256, 256),
++                           nn.GELU(), nn.Linear(256, 1))
++    
++    optimizer_name = config["optimizer"]
++    lr_val = config["lr"]
++    warmup_val = config["warmup"]
++    total_steps_val = config["total_steps"]
++    noise_val = config["noise"]
++    
++    if optimizer_name == "adamw":
++        opt = torch.optim.AdamW(model.parameters(), lr=lr_val, weight_decay=0.01)
++    else:
++        opt = torch.optim.SGD(model.parameters(), lr=lr_val)
++        
++    sched = torch.optim.lr_scheduler.LambdaLR(
++        opt, functools.partial(lr_factor, warmup=warmup_val, total_steps=total_steps_val))
++    
++    resumed = Trainer.__new__(Trainer)
++    resumed.config = config
++    resumed.model = model
++    resumed.opt = opt
++    resumed.sched = sched
++    
++    resumed.x, resumed.y = x, y
++    # Use the saved seed to restore the generator state exactly
++    gen_seed = state["gen_seed"]
++    if isinstance(gen_seed, torch.Generator):
++        resume_gen = gen_seed
++    else:
++        resume_gen = torch.Generator().manual_seed(int(gen_seed))
++    
++    resumed.gen = resume_gen
++    
++    if state["perm"].numel() > 0:
++        resumed.perm = state["perm"]
++        resumed.pos = state["pos"]
++    else:
++        resumed.perm = torch.randperm(n, generator=resumed.gen)
++        resumed.pos = 0
++    resumed.step_count = state["step_count"]
++    return resumed
