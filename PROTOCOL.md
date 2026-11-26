@@ -190,15 +190,17 @@ primary outcome is reported as planned, and additionally (post hoc) restricted
 to episodes that wrote at least one complete file. A rerun with a larger cap
 would be a new protocol version, not a correction of this one.
 
-**Failure coding.** The codebook was applied to all 96 violating episodes, but
+**Failure coding.** The codebook was applied to all 97 violating episodes, but
 not entirely by reading. `analysis/fingerprint.py` runs each patch beside the
 known-wrong implementations in `tests/solutions/` on held-out inputs and
 reports which one it matches numerically; `analysis/code_patches.py` turns
 that into a code. Every silent violation (26) was also read; three `resume`
-episodes were coded by hand (`results/qwen3.5_9b/manual_codes.json`). The 70
+episodes were coded by hand (`results/qwen3.5_9b/manual_codes.json`). The 71
 violations that also fail the visible tests were coded from the fingerprint
 alone; "other: wrong values, no known pattern" for those means the patch is
-wrong in a way that matches none of the anticipated bugs.
+wrong in a way that matches none of the anticipated bugs. (These two counts were first
+published as 96 and 70, a hand-counting error, and corrected on 2026-11-26; the
+generated tables were always correct.)
 
 **Transcript checks.** The repair loop gives the model no tools, so the only
 code that ran was the model's file under the visible tests. No patch opens
