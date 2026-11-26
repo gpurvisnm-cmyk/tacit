@@ -152,10 +152,6 @@ the invariant in characters, not tokens. The non-silent violations were coded
 from behavioural fingerprints, not read one by one. The report discusses
 each of these.
 
-## Data and code
-
-No proprietary or employer code, data or infrastructure was used.
-
 ## Citation
 
 See `CITATION.cff`.
