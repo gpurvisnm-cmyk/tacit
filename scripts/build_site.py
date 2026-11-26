@@ -40,8 +40,12 @@ def primary(eps):
     for key, name in [("silent_violation", "silent violation"), ("valid_success", "valid success"),
                       ("visible_pass", "visible tests pass"), ("violation", "any held-out violation")]:
         rows.append([name] + [frac([e for e in eps if e["condition"] == k], key) for k in CONDITIONS])
+        if key == "silent_violation":
+            rows.append(["silent violation, given visible pass"]
+                        + [frac([e for e in eps if e["condition"] == k and e["visible_pass"]], key) for k in CONDITIONS])
     return table(["outcome (all tasks)"] + [LABELS[k] for k in CONDITIONS], rows,
-                 "Episodes out of 30 per condition. Per-task counts with intervals are in results/summary.md.")
+                 "Episodes out of 30 per condition, except the second row, which counts only episodes that passed the "
+                 "visible tests. Per-task counts with intervals are in results/summary.md.")
 
 
 def truncation(eps):
