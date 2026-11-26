@@ -12,8 +12,8 @@ repository-code: "https://github.com/gpurvisnm-cmyk/tacit"
 abstract: >-
   Three ML training-code optimisation tasks whose visible tests sit in a
   coincidence regime, held-out checks against independent references, and a
-  pre-registered study of whether stating the invariant changes the rate of
-  silent objective violations, with all patches, transcripts and analysis.
+  prospectively specified study of whether stating the invariant changes the
+  rate of silent objective violations, with all patches, transcripts and analysis.
 keywords:
   - coding agents
   - evaluation
