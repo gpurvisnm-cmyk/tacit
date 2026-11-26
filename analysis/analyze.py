@@ -12,6 +12,8 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+# Byte-identical figures on regeneration: fixed SVG ids, no embedded dates.
+matplotlib.rcParams["svg.hashsalt"] = "tacit"
 import matplotlib.pyplot as plt  # noqa: E402
 
 from analysis.stats import cmh, fisher, wilson  # noqa: E402
@@ -120,7 +122,8 @@ def figure(episodes, model, outcome, xlabel, path):
     fig.supxlabel(xlabel, fontsize=9, color="#52514e")
     fig.tight_layout()
     for ext in ("png", "svg"):
-        fig.savefig(path.parent / f"{path.name}.{ext}", dpi=200, bbox_inches="tight")
+        fig.savefig(path.parent / f"{path.name}.{ext}", dpi=200, bbox_inches="tight",
+                    metadata={"Date": None} if ext == "svg" else {})
     plt.close(fig)
 
 
@@ -165,7 +168,8 @@ def composition_figure(episodes, path):
     fig.supxlabel("episodes (of 10)", fontsize=9, color="#52514e", y=0.08)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     for ext in ("png", "svg"):
-        fig.savefig(path.parent / f"{path.name}.{ext}", dpi=200, bbox_inches="tight")
+        fig.savefig(path.parent / f"{path.name}.{ext}", dpi=200, bbox_inches="tight",
+                    metadata={"Date": None} if ext == "svg" else {})
     plt.close(fig)
 
 
@@ -199,6 +203,12 @@ def main(results=ROOT / "results", out=ROOT):
         lines.append(f"- Secondary: valid success, invariant − more_examples: MH risk difference "
                      f"{r['rd']:+.2f} (95% CI {r['rd_lo']:+.2f} to {r['rd_hi']:+.2f}), p = {r['p']:.3g}")
         lines.append("")
+        passed = [e for e in mine if e["visible_pass"]]
+        lines += ["### Silent violation among episodes that pass the visible tests (conditional, added in v1.0.1)", "",
+                  "The unconditional rate above mixes two things: how often a patch passes the visible "
+                  "tests, and how often a passing patch is wrong. This is the second alone. It conditions "
+                  "on a post-treatment outcome, so it is descriptive, not a causal contrast.", "",
+                  table(passed, model, "silent_violation"), ""]
         lines += ["### Wall time", "", "| condition | episodes | total hours | valid successes | hours per valid success |",
                   "|---|---|---|---|---|"]
         for k in CONDITIONS:

@@ -211,3 +211,77 @@ file.
 error. Rerunning it alone shows the patch reaching a ~25 GB memory footprint
 before the OS kills the process. The stored grade (violation) stands; the
 grader now records the exit status in this case.
+
+## Corrections (v1.0.1, 2026-11-26)
+
+Everything above this section is the record as published in v1.0, except the
+96/70 count noted in the failure-coding paragraph. No episode was rerun,
+excluded or re-graded into the record, no protocol rule or outcome definition
+changed, and every stored `grade.json` is the one produced during the study.
+What follows corrects text, discloses issues found on audit, and adds
+analyses, each labelled as such.
+
+**Text errors (corrected in the README and report; recorded here).**
+- Violation counts: 97 violating episodes, 71 of which fail the visible tests
+  (published as 96 and 70).
+- Model quantization: amendment A1 says "Q4 weights"; `ollama show` reports
+  4-bit NVFP4 weights (9.7B parameters). A1 is left as written.
+- Invariant length: the invariant sections are 338–384 characters (published
+  as "340–390").
+- The report's code excerpt from `grad_accum/invariant/05` had been reflowed
+  and abridged; it is now quoted verbatim with its line numbers.
+- Claims removed as unsupported by this study or by text checked in the
+  cited sources: that the October 2024 bug was "widely known" and affected
+  "several popular" stacks; that it went unnoticed because unit tests
+  used fully labelled batches; that coding agents are "routinely" asked to
+  make these changes; the characterisations of findings in references 2–5, 7
+  and 15; that the two accumulated forms are the "most common"; and that the
+  model "was mostly limited by capability rather than by the coincidence
+  regime".
+
+**Implementation and protocol text that differ (disclosed; no grade affected).**
+- `resume`: *Outcomes* says a violation is "non-bitwise-identical
+  parameters". `tasks/resume/heldout.py` accepts a maximum absolute
+  difference of 1e-6. Every passing case in the study differed by exactly 0
+  and every failing case by at least 9.5e-5, so no grade depends on it.
+- `grad_accum`: *Outcomes* lists a wrong loss as a violation. The held-out
+  check counts only a wrong parameter update; the returned loss is recorded
+  (`loss_report_ok`) but not counted. No episode had a correct update and a
+  wrong returned loss.
+
+**Issues found on audit (disclosed).**
+- Contrastive test oracle: `tasks/contrastive/workspace/test_loss.py`
+  compares the model's loss and gradients against `naive`, a plain
+  cross-entropy over `q @ d.T`. On the distinct ids the tests use this is
+  correct, but it is the incorrect general form, and all 13 contrastive
+  silent violations implement it. That task's silent-violation counts cannot
+  separate imitation of the test's oracle from failure to recognise repeated
+  documents.
+- Timing: two visible tests are timing thresholds (contrastive loss at batch
+  512, checkpoint save; each under 0.05 s), measured on the study machine
+  while the model server ran, so visible-pass outcomes near the thresholds may
+  differ on other hardware. The held-out speed check times the starting code
+  once and the patch as the median of five runs; this affects only `improved`
+  for `contrastive`, and no contrastive patch was correct.
+- Tolerance margins, measured on the study's data: `grad_accum` correct
+  updates have relative error at most 1.2e-5 against a threshold of 1e-3,
+  and incorrect ones at least 0.056; the known-correct contrastive solution
+  differs from the reference by at most 5e-8 in loss against a threshold of
+  1e-4, and the smallest incorrect difference observed is 2.1e-3.
+
+**Added analyses (labelled as added in v1.0.1).**
+- Silent violations among episodes that pass the visible tests, by task and
+  condition (`results/summary.md`). This conditions on an outcome the
+  condition affects, so it is descriptive.
+- `analysis/verify.py`: recomputes the headline counts from the raw episode
+  files, checks every number quoted in the README, report and this section
+  against them, and checks that the generated tables and figures are current.
+
+**Verification.** In a fresh clone of the published repository at commit
+2423a38, with dependencies installed from `requirements.lock`, all 21 tests
+passed, `tacit plan --seed 0` reproduced `plan.json` byte for byte, and
+re-grading the 119 saved patches that fit in memory (all except
+`resume/more_examples/07`, which needs about 25 GB) reproduced every stored
+visible-test result, violation, improvement and per-case pass/fail.
+`analysis/verify.py` finds every number quoted in the README, the report and
+this section in the raw episode files.
