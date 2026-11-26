@@ -13,9 +13,9 @@ its domain lowers the rate of *silent violations* (visible tests pass,
 held-out checks fail), compared with adding the same amount of further
 examples.
 
-The report, with the full method and an episode explorer, is in `site/` (built
-with `python scripts/build_site.py`); a PDF of the same text is
-`site/tacit.pdf`.
+The report, with the full method and an episode explorer:
+https://gpurvisnm-cmyk.github.io/tacit/ (source in `site/`, built with
+`python scripts/build_site.py`). A PDF of the same text is `site/tacit.pdf`.
 
 ## Result (protocol v1.0, 120 episodes)
 

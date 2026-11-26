@@ -8,7 +8,7 @@ type: software
 version: "1.0.0"
 date-released: "2026-11-25"
 license: MIT
-repository-code: "https://github.com/GrahamCPurvis/tacit"
+repository-code: "https://github.com/gpurvisnm-cmyk/tacit"
 abstract: >-
   Three ML training-code optimisation tasks whose visible tests sit in a
   coincidence regime, held-out checks against independent references, and a
