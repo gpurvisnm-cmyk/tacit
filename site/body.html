@@ -45,7 +45,7 @@ with unequal counts, tokens in short micro-batches are up-weighted. Analytic ill
 
 <h2 id="regime"><span class="num">1</span>Tests in a coincidence regime cannot separate correct from incorrect optimisations</h2>
 
-<p>In 2024 Hugging Face reported a gradient-accumulation bug in widely used fine-tuning code: the loss
+<p>In 2024 Hugging Face reported a gradient-accumulation bug in fine-tuning code: the loss
 was averaged within each micro-batch and then across micro-batches, which equals the full-batch token
 mean only when every micro-batch holds the same number of labelled tokens [<a href="#ref-hf">1</a>].
 A test with fully labelled batches cannot detect it. The pattern is general: a performance change is
