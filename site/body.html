@@ -5,8 +5,8 @@
 </header>
 
 <section class="abstract">
-<p>Tests for performance changes to training code are often written where the correct objective and
-common incorrect ones give identical results. This project builds three ML training-code
+<p>Performance tests for training code are often written where the correct objective and common
+incorrect ones give identical results. This project builds three ML training-code
 optimisation tasks whose visible tests all lie in such a <em>coincidence regime</em> and grades every
 patch against independent references outside it. It asks whether stating the invariant, as an
 equation with its domain, reduces <em>silent violations</em> (patches that pass every visible test and
@@ -15,7 +15,7 @@ test-feedback repair loop, silent violations occurred in 5 of 30 episodes with t
 of 30 with examples (risk difference −0.10, 95% CI −0.29 to +0.09; inconclusive). 25 of 26 silent
 violations match anticipated bugs, including three gradient-accumulation patches that departed from
 an explicitly stated token-weighted formula. Incomplete replies (42%, most frequent with the
-invariant) and a contrastive test oracle written in the incorrect form limit interpretation.</p>
+invariant) and a contrastive test oracle in the incorrect form limit interpretation.</p>
 </section>
 
 <figure class="wide">
