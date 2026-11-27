@@ -13,6 +13,8 @@ its domain lowers the rate of *silent violations* (visible tests pass,
 held-out checks fail), compared with adding the same amount of further
 examples.
 
+![Per-token loss weight under the objective L and the mean of micro-batch means, with equal and unequal labelled-token counts](site/figures/token_weights.png)
+
 The report, with the full method and an episode explorer:
 https://gpurvisnm-cmyk.github.io/tacit/ (source in `site/`, built with
 `python scripts/build_site.py`). A PDF of the same text is `site/tacit.pdf`.
