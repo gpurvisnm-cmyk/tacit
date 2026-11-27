@@ -217,7 +217,7 @@ def main(results=ROOT / "results", out=ROOT):
             lines.append(f"| {LABELS[k]} | {len(es)} | {hours:.1f} | {wins} | {hours / wins:.1f} |" if wins
                          else f"| {LABELS[k]} | {len(es)} | {hours:.1f} | 0 | – |")
         lines.append("")
-        lines += ["## Post hoc (not prospectively specified): output truncation", "",
+        lines += ["## Post hoc (not prospectively specified): incomplete replies", "",
                   "Replies were capped at 2048 tokens (amendment A3). A reply whose code block "
                   "does not close writes nothing. Counts are replies without a complete code block, "
                   "and episodes in which no reply had one (the file is left unchanged).", "",

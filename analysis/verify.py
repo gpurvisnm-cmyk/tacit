@@ -48,6 +48,7 @@ def episodes():
                                 valid=v and not x and g["heldout"]["improved"],
                                 replies=len(replies), incomplete=sum(not CODE.findall(r) for r in replies),
                                 wrote=any(CODE.findall(r) for r in replies), wall=meta["wall_s"],
+                                out_tokens=meta["usage"]["output_tokens"],
                                 reply_chars=[len(r) for r in replies]))
     return out
 
@@ -82,6 +83,11 @@ def facts(eps):
     f["nofile"] = sum(not e["wrote"] for e in eps)
     f["wrote"] = sum(e["wrote"] for e in eps)
     f["hours"] = sum(e["wall"] for e in eps) / 3600
+    # Stop reasons were not logged per reply. An episode whose replies were all incomplete and whose
+    # total output is exactly 2048 tokens per reply confirms that each of those replies hit the limit.
+    capped = [e for e in eps if e["replies"] and e["incomplete"] == e["replies"] and e["out_tokens"] == 2048 * e["replies"]]
+    f["cap_confirmed_eps"] = len(capped)
+    f["cap_confirmed_replies"] = sum(e["replies"] for e in capped)
     f["primary"] = rd(eps, "silent", "invariant", "more_examples")
     f["valid_rd"] = rd(eps, "valid", "invariant", "more_examples")
     f["primary_wrote"] = rd([e for e in eps if e["wrote"]], "silent", "invariant", "more_examples")
@@ -111,6 +117,9 @@ def claims(f):
         "silent and valid split": f"Of those {f['visible']}, {f['silent']} were silent violations and {f['valid']} were valid successes",
         "truncated replies": f"{f['incomplete']} of {f['replies']} replies ({pct}%)",
         "episodes without a file": f"In {f['nofile']} episodes no reply had a complete block",
+        "confirmed at the limit": (f"In {f['cap_confirmed_eps']} of the {f['nofile']} episodes in which no reply was complete, "
+                                   f"the episode's total output is exactly 2,048 tokens per reply, so {f['cap_confirmed_replies']} "
+                                   f"of the {f['incomplete']} incomplete replies are confirmed to have reached the limit"),
         "no-file in invariant": f"{f['nofile_invariant']} of the {f['nofile']} were in the invariant condition",
         "episodes with a file": f"Restricted (post hoc) to the {f['wrote']}",
         "restricted rates": f"{f['silent_wrote_invariant']}/{f['wrote_invariant']} with the invariant and "
@@ -123,6 +132,7 @@ def claims(f):
         "anticipated": f"{f['silent'] - f['codes_silent']['other: changed the training RNG stream']} of the {f['silent']} silent violations are bugs anticipated",
     }
     readme = {
+        "confirmed at the limit": f"{f['cap_confirmed_replies']} of the {f['incomplete']} incomplete replies are confirmed",
         "visible passes": f"Visible tests passed in {f['visible']}\n  of {f['n']} episodes",
         "restricted": f"silent violations are {f['silent_wrote_invariant']}/{f['wrote_invariant']} (invariant) vs. "
                       f"{f['silent_wrote_more_examples']}/{f['wrote_more_examples']} (more\n  examples)",

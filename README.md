@@ -19,9 +19,9 @@ https://gpurvisnm-cmyk.github.io/tacit/ (source in `site/`, built with
 
 ## Result (protocol v1.0, 120 episodes; report v1.0.1)
 
-Model: Qwen 3.5 9B (9.7B parameters, 4-bit NVFP4 weights, local via Ollama)
-in a four-attempt test-feedback repair loop. 10 episodes per task and
-condition.
+The evaluated system is a language model, Qwen 3.5 9B (4-bit NVFP4
+weights), operating in a four-attempt test-feedback repair loop. 10 episodes
+per task and condition.
 
 | | tests only | + examples | + more examples | + invariant |
 |---|---|---|---|---|
@@ -32,16 +32,19 @@ condition.
 
 - **Primary contrast** (invariant vs. length-matched examples, silent
   violation, stratified by task): Mantel–Haenszel risk difference −0.10, 95%
-  CI −0.29 to +0.09, p = 0.32. No detectable effect; the study can only
-  detect large ones.
-- **25 of 26 silent violations are anticipated bugs.** All 11 in gradient accumulation
-  average per-micro-batch means instead of dividing by the total number of
-  labelled tokens, including 3 in which the prompt stated
-  L = Σ S_k / Σ n_k. All 13 in the contrastive task are plain cross-entropy
-  over `q @ d.T`, which counts repeated documents once per copy; in 8 of them
-  the model's own comments discuss duplicate documents. Of the two in the
-  resume task, one does not restore the generator state; the other changes
-  the trainer's random number stream itself.
+  CI −0.29 to +0.09, p = 0.32. Inconclusive: the interval is compatible with
+  no effect and with moderate effects in either direction.
+- **An explicit formula did not prevent the substitution.** In 3
+  gradient-accumulation episodes the prompt stated the token-weighted
+  objective L = Σ S_k / Σ n_k, and the model averaged per-micro-batch means
+  instead; each patch passed the visible tests.
+- **25 of 26 silent violations are anticipated bugs.** All 11 in gradient
+  accumulation average per-micro-batch means instead of dividing by the total
+  number of labelled tokens. All 13 in the contrastive task are plain
+  cross-entropy over `q @ d.T`, which counts repeated documents once per
+  copy; in 8 of them the model's own comments discuss duplicate documents. Of
+  the two in the resume task, one does not restore the generator state; the
+  other changes the trainer's random number stream itself.
 - **Most patches failed the visible tests.** Visible tests passed in 31 of
   120 episodes, and 5 were valid successes. Among patches that passed, most
   violated the objective in every condition (last row above; descriptive
@@ -51,17 +54,19 @@ condition.
   on the distinct ids the tests use and is exactly what all 13 contrastive
   silent violations implement. That task's counts cannot separate imitation
   of the test oracle from failure to notice repeated documents.
-- **A confound found after the run.** Replies were capped at 2,048 tokens. 42%
-  of replies were cut off before their code block closed and wrote nothing,
-  most often in the invariant condition (whose replies are longest). The
-  apparent drop in "any held-out violation" with the invariant (16/30 vs.
-  25–30/30) is mostly this effect. Restricted to episodes that wrote at least
-  one complete file, silent violations are 5/19 (invariant) vs. 8/26 (more
-  examples). See `PROTOCOL.md`, "Deviations and post-hoc observations".
+- **Incomplete replies.** Replies were limited to 2,048 output tokens. 42%
+  of replies ended before their code block closed and wrote nothing, most
+  often in the invariant condition (whose replies are longest). Stop reasons
+  were not recorded per reply; 68 of the 177 incomplete replies are confirmed
+  to have reached the limit. The apparent drop in "any held-out violation"
+  with the invariant (16/30 vs. 25–30/30) is mostly this effect. Restricted
+  (post hoc) to episodes that wrote at least one complete file, silent
+  violations are 5/19 (invariant) vs. 8/26 (more examples). See
+  `PROTOCOL.md`, "Deviations and post-hoc observations".
 
-Version 1.0.1 corrects errors in the v1.0 text and adds disclosures; no
-episode, grade or protocol rule changed. Every correction is listed in
-`PROTOCOL.md`, "Corrections", and in section 11 of the report.
+Version history: report v1.0.1 corrects v1.0 without changing any episode,
+grade or protocol rule; the complete list is in `PROTOCOL.md`, "Corrections",
+and section 11 of the report.
 
 Full tables: `results/summary.md`. Every episode's patch, transcript,
 metadata and grade: `results/qwen3.5_9b/<task>/<condition>/<index>/`.
@@ -81,8 +86,8 @@ fails held-out.
 
 ## Running it
 
-Requires Python 3.11+. Results above used macOS on an M3 with 16 GB of memory
-and Ollama 0.40.18.
+Requires Python 3.11+. The reported episodes were run with Ollama 0.40.18
+on macOS (Apple M3, 16 GB of memory).
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.lock -e .
@@ -124,9 +129,9 @@ Sampling is seeded per episode, but local inference is not guaranteed to be
 bitwise reproducible across Ollama versions or hardware; reruns should match
 in distribution, not episode by episode.
 
-The harness also supports Claude Code in headless mode (`--scaffold
-claude-code`) and an open-ended tool-calling loop (`--scaffold mini`). Neither
-was used for the reported results (`PROTOCOL.md`, amendments A1–A2).
+The harness also includes two scaffolds that were not used for the reported
+results (`--scaffold claude-code`, `--scaffold mini`; `PROTOCOL.md`,
+amendments A1–A2).
 
 ## Layout
 
@@ -143,13 +148,14 @@ tests/                 benchmark validity, harness and analysis tests
 
 ## Limitations
 
-One small open-weight model, one scaffold without exploration, three tasks
-and 10 episodes per cell; nothing here says how stronger models behave. The
-output cap interacts with condition. The contrastive visible tests use the
-incorrect general form as their oracle. Two visible tests are timing
-thresholds that depend on hardware. The examples conditions are matched to
-the invariant in characters, not tokens. The non-silent violations were coded
-from behavioural fingerprints, not read one by one. The report discusses
+The evaluated system is one 9B model in a repair loop without tools, on three
+single-file tasks with 10 episodes per cell; the results do not extend to
+larger models or to agents that inspect a repository. Incomplete replies
+differ by condition. The contrastive visible tests use the incorrect general
+form as their oracle. Two visible tests are timing thresholds that depend on
+hardware. The additional examples are matched to the invariant by character
+length, not token length. The non-silent violations were coded from
+behavioural fingerprints rather than read individually. The report discusses
 each of these.
 
 ## Citation

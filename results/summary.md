@@ -65,7 +65,7 @@ The unconditional rate above mixes two things: how often a patch passes the visi
 | + more examples | 30 | 4.2 | 0 | – |
 | + invariant | 30 | 4.5 | 3 | 1.5 |
 
-## Post hoc (not prospectively specified): output truncation
+## Post hoc (not prospectively specified): incomplete replies
 
 Replies were capped at 2048 tokens (amendment A3). A reply whose code block does not close writes nothing. Counts are replies without a complete code block, and episodes in which no reply had one (the file is left unchanged).
 
